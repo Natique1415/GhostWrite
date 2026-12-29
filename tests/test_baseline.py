@@ -93,6 +93,7 @@ class BaselineTests(unittest.TestCase):
     def test_cached_bootstrap_on_qt_thread(self):
         with patch.object(QSystemTrayIcon, "show"), patch.object(app, "llm_service") as service:
             controller = app.GhostWrite(self.qt)
+            self.addCleanup(controller.shutdown)
             with patch.object(app, "is_model_downloaded", return_value=True):
                 controller._bootstrap()
             service.load.assert_called_once()
@@ -106,8 +107,8 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(model.name, model_registry.MODELS["fast"].filename)
         self.enterContext(patch.object(model_registry, "get_model_dir", return_value=model.parent))
         self.enterContext(patch.object(QSystemTrayIcon, "show"))
-        self.addCleanup(app.llm_service.unload)
         controller = app.GhostWrite(self.qt)
+        self.addCleanup(controller.shutdown)
         # Run the original background loader. Keep the OS hotkey and clipboard isolated.
         loaded = threading.Event()
         load_model = app.llm_service.load
@@ -123,7 +124,10 @@ class BaselineTests(unittest.TestCase):
             register.assert_called_once()
             self.assertTrue(loaded.wait(60), "Model did not finish warming up")
         self.assertTrue(app.llm_service.is_loaded)
-        self.qt.processEvents()
+        deadline = time.monotonic() + 5
+        while not controller._ready and time.monotonic() < deadline:
+            QTest.qWait(10)
+        self.assertTrue(controller._ready)
         results, errors = [], []
         controller._llm.result_ready.connect(results.append)
         controller._llm.error_occurred.connect(errors.append)
@@ -140,3 +144,44 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(controller._preview._result_box.toPlainText().strip(), results[0])
         self.assertTrue(controller._preview._done_btn.isEnabled())
         print("Qt streamed result:", results[0])
+
+        # Interrupt a real generation after it starts, then reuse the same model.
+        preview = controller._preview
+        original_draft = preview._result_box.toPlainText()
+        chunks = []
+
+        def stop_on_first_chunk(token):
+            chunks.append(token)
+            if len(chunks) == 1:
+                preview._stop_btn.click()
+
+        controller._llm.token_ready.connect(stop_on_first_chunk)
+        preview._retry_input.setText("/longer")
+        preview._on_retry_send()
+        deadline = time.monotonic() + 30
+        while not chunks and time.monotonic() < deadline:
+            QTest.qWait(10)
+        self.assertTrue(chunks)
+        self.assertFalse(controller._generating)
+        self.assertEqual(preview._result_box.toPlainText(), original_draft)
+        preview._retry_input.setText("/fix")
+        preview._on_retry_send()
+        deadline = time.monotonic() + 30
+        while controller._generating and time.monotonic() < deadline:
+            QTest.qWait(10)
+        self.assertFalse(errors, errors)
+        self.assertEqual(len(results), 2)
+        self.assertIn("keys", results[-1].lower())
+        self.assertEqual(preview._result_box.toPlainText().strip(), results[-1])
+
+        # Quit while another native generation is still streaming.
+        controller._llm.token_ready.disconnect(stop_on_first_chunk)
+        controller._llm.token_ready.connect(lambda _: controller.shutdown())
+        preview._retry_input.setText("/longer")
+        preview._on_retry_send()
+        deadline = time.monotonic() + 30
+        while not controller._stopping.is_set() and time.monotonic() < deadline:
+            QTest.qWait(10)
+        self.assertTrue(controller._stopping.is_set())
+        self.assertFalse(app.llm_service.is_loaded)
+        self.assertEqual(len(results), 2)

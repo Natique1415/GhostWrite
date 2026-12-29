@@ -1,71 +1,145 @@
-"""
-clipboard_manager.py
-
-Pain point this solves:
-  We can't "read" selected text directly on Windows.
-  The only reliable cross-app method is:
-    1. Save whatever's already on the clipboard
-    2. Simulate Ctrl+C (copies selected text)
-    3. Read the clipboard
-    4. Restore the original clipboard content
-
-  This way the user never notices their clipboard was touched.
-"""
+"""Capture a Windows selection without clearing or polling the previous text."""
 
 import time
-import pyperclip
+from contextlib import contextmanager
+
 import keyboard
+import psutil
+import pyperclip
+import win32api
+import win32clipboard as clipboard
+import win32con
+import win32gui
+import win32process
+
+
+class ClipboardError(Exception):
+    """Safe explanation for the user. Never include clipboard data."""
+
+
+@contextmanager
+def _open(hwnd):
+    for _ in range(25):
+        try:
+            clipboard.OpenClipboard(hwnd)
+            break
+        except clipboard.error:
+            time.sleep(0.01)
+    else:
+        raise ClipboardError("Clipboard busy. Try again.")
+    try:
+        yield
+    finally:
+        clipboard.CloseClipboard()
+
+
+def _snapshot():
+    # Only copy known HGLOBAL formats. GDI handles and private objects need
+    # format-specific ownership rules and must never be treated as bytes.
+    supported = {
+        clipboard.CF_UNICODETEXT, clipboard.CF_TEXT, clipboard.CF_OEMTEXT,
+        clipboard.CF_LOCALE, clipboard.CF_DIB, clipboard.CF_DIBV5,
+    }
+    formats = []
+    fmt = clipboard.EnumClipboardFormats(0)
+    while fmt:
+        formats.append(fmt)
+        fmt = clipboard.EnumClipboardFormats(fmt)
+    data = {}
+    for fmt in formats:
+        if fmt == clipboard.CF_BITMAP and clipboard.CF_DIB in formats:
+            continue  # Windows synthesizes the bitmap from the DIB.
+        if fmt not in supported:
+            if fmt < 0xC000 or clipboard.GetClipboardFormatName(fmt) not in {
+                "HTML Format", "Rich Text Format", "Rich Text Format Without Objects",
+                "PNG", "UTF8_STRING", "text/html", "text/plain",
+            }:
+                raise ClipboardError("Clipboard contains an unsupported format. Copy plain text first.")
+        raw = clipboard.GetGlobalMemory(clipboard.GetClipboardDataHandle(fmt))
+        if not raw:
+            raise ClipboardError("Could not preserve clipboard contents.")
+        data[fmt] = raw
+    return data
+
+
+def _restore(data):
+    clipboard.EmptyClipboard()
+    failed = False
+    for fmt, raw in data.items():
+        try:
+            clipboard.SetClipboardData(fmt, raw)
+        except Exception:
+            failed = True  # Still try the remaining formats.
+    if failed:
+        raise ClipboardError("Some clipboard formats could not be restored.")
 
 
 class ClipboardManager:
-
-    COPY_WAIT_SEC = 0.15  # time to wait for the app to respond to Ctrl+C
-
     def get_selected_text(self) -> str:
-        """
-        Grab whatever the user has selected in the active window.
-        Returns empty string if nothing was selected.
-        """
-        # --- save current clipboard ---
+        target = win32gui.GetForegroundWindow()
+        if not target:
+            return ""
+        # Never manufacture key-up events for keys the user is still holding.
+        for _ in range(100):
+            if not any(win32api.GetAsyncKeyState(k) & 0x8000 for k in (
+                win32con.VK_CONTROL, win32con.VK_MENU, win32con.VK_SHIFT, ord("G"),
+            )):
+                break
+            time.sleep(0.01)
+        else:
+            raise ClipboardError("Release the shortcut keys and try again.")
+
+        hwnd = win32gui.CreateWindowEx(
+            0, "STATIC", "GhostWrite", 0, 0, 0, 0, 0, win32con.HWND_MESSAGE, 0, 0, None
+        )
         try:
-            saved_clipboard = pyperclip.paste()
-        except Exception:
-            saved_clipboard = ""
+            return self._capture(hwnd, target)
+        finally:
+            win32gui.DestroyWindow(hwnd)
 
-        # clear clipboard so we can detect whether Ctrl+C actually copied anything
-        pyperclip.copy("")
+    def _capture(self, hwnd, target):
+        target_pid = win32process.GetWindowThreadProcessId(target)[1]
+        with _open(hwnd):
+            saved = _snapshot()
+            before = clipboard.GetClipboardSequenceNumber()
 
-        # IMPORTANT: the keyboard library leaves Ctrl and Alt in a
-        # "pressed" state after detecting Ctrl+Alt+G.
-        # If we simulate Ctrl+C now, the OS sees Ctrl+Alt+C → nothing happens.
-        # Explicitly release all modifiers first.
-        for key in ("ctrl", "alt", "g", "shift"):
+        # VS Code Vim can consume Ctrl+C as an exit from visual mode.
+        try:
+            editor = psutil.Process(target_pid).name().lower()
+        except psutil.Error:
+            editor = ""
+        shortcut = "ctrl+insert" if editor in {"code.exe", "code - insiders.exe"} else "ctrl+c"
+        if (
+            win32gui.GetForegroundWindow() != target
+            or clipboard.GetClipboardSequenceNumber() != before
+        ):
+            return ""
+        keyboard.press_and_release(shortcut)
+        for _ in range(60):
+            changed = clipboard.GetClipboardSequenceNumber()
+            if changed != before:
+                break
+            time.sleep(0.01)
+        else:
+            return ""  # No copy occurred. Leave the clipboard untouched.
+
+        with _open(hwnd):
+            # A second copy, or a different owner, wins. Check while holding
+            # the clipboard lock so another app cannot write between read and restore.
+            owner = clipboard.GetClipboardOwner()
+            if not owner or win32process.GetWindowThreadProcessId(owner)[1] != target_pid:
+                return ""
+            if clipboard.GetClipboardSequenceNumber() != changed:
+                return ""
             try:
-                keyboard.release(key)
-            except Exception:
-                pass
-
-        time.sleep(0.05)  # let the OS process the releases
-
-        # now simulate a clean Ctrl+C
-        keyboard.press_and_release("ctrl+c")
-
-        # give the target app time to process the copy
-        time.sleep(self.COPY_WAIT_SEC)
-
-        # read the result
-        selected_text = pyperclip.paste()
-
-        # --- restore clipboard ---
-        # small delay before restoring so the app doesn't fight us
-        time.sleep(0.05)
-        try:
-            pyperclip.copy(saved_clipboard)
-        except Exception:
-            pass
-
-        return selected_text
+                if clipboard.IsClipboardFormatAvailable(clipboard.CF_UNICODETEXT):
+                    return clipboard.GetClipboardData(clipboard.CF_UNICODETEXT)
+                return ""
+            finally:
+                _restore(saved)
 
     def copy_to_clipboard(self, text: str) -> None:
-        """Copy final AI result to clipboard so user can paste."""
-        pyperclip.copy(text)
+        try:
+            pyperclip.copy(text)
+        except Exception as exc:
+            raise ClipboardError("Could not copy. Close other clipboard tools and retry.") from exc

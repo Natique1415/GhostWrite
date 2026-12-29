@@ -31,6 +31,8 @@ def load() -> dict:
         # fill in any missing keys with defaults
         for k, v in DEFAULTS.items():
             data.setdefault(k, v)
+        if data["model_tier"] not in ("fast", "balanced", "quality"):
+            data["model_tier"] = DEFAULTS["model_tier"]
         return data
     except Exception:
         return dict(DEFAULTS)

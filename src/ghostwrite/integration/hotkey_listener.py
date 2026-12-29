@@ -1,74 +1,61 @@
-"""
-hotkey_listener.py
+"""Own the keyboard registration and allow at most one selection capture."""
 
-Pain point this solves:
-  The keyboard listener must run in a background thread (it blocks).
-  But all Qt UI work must happen on the main thread.
-
-  Solution: HotkeyListener runs in a daemon thread and emits a
-  Qt signal. PyQt6 automatically queues cross-thread signals, so
-  the main thread picks it up safely.
-"""
-
+import logging
 import threading
-import time
+
 import keyboard
 from PyQt6.QtCore import QObject, pyqtSignal
-from ghostwrite.integration.clipboard_manager import ClipboardManager
+
+from ghostwrite.integration.clipboard_manager import ClipboardError, ClipboardManager
 
 
 HOTKEY = "ctrl+alt+g"
+log = logging.getLogger(__name__)
 
 
 class HotkeyListener(QObject):
-    """
-    Emits `triggered(selected_text)` whenever the global hotkey fires.
-    Lives in the main thread; the actual keyboard.wait() runs in a daemon thread.
-    """
-
-    triggered = pyqtSignal(str)  # payload = selected text (may be empty)
+    triggered = pyqtSignal(str)
+    failed = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._clipboard = ClipboardManager()
-        self._lock = threading.Lock()  # prevent double-fire if user hammers the shortcut
+        self._lock = threading.Lock()
+        self._capture = None
+        self._remove = None
+        self._stopped = threading.Event()
 
-    # ------------------------------------------------------------------
-    # public
-    # ------------------------------------------------------------------
+    def start(self):
+        if self._remove is None and not self._stopped.is_set():
+            self._remove = keyboard.add_hotkey(HOTKEY, self._on_hotkey_pressed)
 
-    def start(self) -> None:
-        """Register hotkey and start background listener thread."""
-        keyboard.add_hotkey(HOTKEY, self._on_hotkey_pressed)
-        t = threading.Thread(target=keyboard.wait, daemon=True)
-        t.start()
-        print(f"[GhostWrite] Listening on {HOTKEY.upper()}")
+    def stop(self):
+        self._stopped.set()
+        if self._remove:
+            try:
+                self._remove()
+            except Exception as exc:
+                log.warning("hotkey_unregister_failed error=%s", type(exc).__name__)
+            self._remove = None
+        with self._lock:
+            capture = self._capture
+        if capture:
+            capture.join()  # Finish any pending restore before exit.
 
-    # ------------------------------------------------------------------
-    # private
-    # ------------------------------------------------------------------
+    def _on_hotkey_pressed(self):
+        with self._lock:
+            if self._stopped.is_set() or (self._capture and self._capture.is_alive()):
+                return
+            self._capture = threading.Thread(target=self._grab_and_emit, name="clipboard")
+            self._capture.start()
 
-    def _on_hotkey_pressed(self) -> None:
-        """
-        Called by the keyboard library on its own thread.
-        We spin up another thread for the clipboard grab so we don't
-        block the keyboard listener (which could miss key events).
-        """
-        t = threading.Thread(target=self._grab_and_emit, daemon=True)
-        t.start()
-
-    def _grab_and_emit(self) -> None:
-        if not self._lock.acquire(blocking=False):
-            return  # already processing a previous trigger — skip
-
+    def _grab_and_emit(self):
         try:
-            # tiny delay: let the OS fully release Ctrl+Alt+G keys
-            # before we simulate Ctrl+C, otherwise we might get
-            # a weird key combo in the foreground app
-            time.sleep(0.1)
-
-            selected_text = self._clipboard.get_selected_text()
-            # emit to main thread via Qt's queued connection
-            self.triggered.emit(selected_text)
-        finally:
-            self._lock.release()
+            text = self._clipboard.get_selected_text()
+            if not self._stopped.is_set():
+                self.triggered.emit(text)
+        except Exception as exc:
+            log.warning("selection_failed error=%s", type(exc).__name__)
+            if not self._stopped.is_set():
+                self.failed.emit(str(exc) if isinstance(exc, ClipboardError)
+                                 else "Could not capture the selection. Try again.")

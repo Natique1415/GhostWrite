@@ -24,12 +24,13 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QColor, QPainter, QPainterPath
 
-from ghostwrite.integration.clipboard_manager import ClipboardManager
+from ghostwrite.integration.clipboard_manager import ClipboardError, ClipboardManager
 from ghostwrite.ui.theme import ThemeManager
 
 
 class PreviewWindow(QWidget):
     retry_requested = pyqtSignal(str, str, str)
+    cancel_requested = pyqtSignal()
 
     def __init__(
         self, original_text: str, result_text: str, prompt_used: str, parent=None
@@ -40,6 +41,7 @@ class PreviewWindow(QWidget):
         self._prompt = prompt_used
         self._clipboard = ClipboardManager()
         self._streaming = False
+        self._loading = False
         self._opacity = 0.0
 
         self._setup_window()
@@ -118,6 +120,7 @@ class PreviewWindow(QWidget):
 
         self._status = QLabel("")
         self._status.setObjectName("StatusLabel")
+        self._status.setWordWrap(True)
         self._status.hide()
         bl.addWidget(self._status)
 
@@ -143,6 +146,11 @@ class PreviewWindow(QWidget):
         self._retry_btn.setObjectName("RetryBtn")
         self._retry_btn.clicked.connect(self._toggle_retry)
         fl.addWidget(self._retry_btn)
+        self._stop_btn = QPushButton("Stop generating")
+        self._stop_btn.setObjectName("RetryBtn")
+        self._stop_btn.clicked.connect(self._cancel)
+        self._stop_btn.hide()
+        fl.addWidget(self._stop_btn)
         fl.addStretch()
 
         self._done_btn = QPushButton("Copy to clipboard")
@@ -260,6 +268,7 @@ class PreviewWindow(QWidget):
             QPushButton#DoneBtn:hover {{ background: #6875f5; }}
             QPushButton#DoneBtn:disabled {{ background: {'#1e1e3a' if t.mode == 'dark' else '#e0e0f5'}; color: {'#444' if t.mode == 'dark' else '#aaa'}; }}
         """)
+        self._stop_btn.setStyleSheet(self._retry_btn.styleSheet())
         self.update()
 
     # ------------------------------------------------------------------
@@ -291,6 +300,14 @@ class PreviewWindow(QWidget):
         self.adjustSize()
 
     def show_loading(self, message: str = "Thinking…"):
+        self._result = self._result_box.toPlainText()
+        self._result_box.setReadOnly(True)
+        self._loading = True
+        self._retry_input.hide()
+        self._retry_input.clear()
+        self._retry_btn.setText("Retry")
+        self._retry_btn.hide()
+        self._stop_btn.show()
         self._streaming = False
         self._status.setText(message)
         self._status.show()
@@ -298,10 +315,27 @@ class PreviewWindow(QWidget):
         self._retry_btn.setEnabled(False)
 
     def hide_loading(self):
+        self._loading = False
+        self._result_box.setReadOnly(False)
+        self._stop_btn.hide()
+        self._retry_btn.show()
         self._streaming = False
         self._status.hide()
         self._done_btn.setEnabled(True)
         self._retry_btn.setEnabled(True)
+
+    def show_failure(self, message):
+        self.update_result(self._result)
+        self.hide_loading()
+        self._done_btn.setEnabled(bool(self._result.strip()))
+        self._status.setText(message)
+        self._status.show()
+        self.adjustSize()
+
+    def _cancel(self):
+        if self._loading:
+            self.cancel_requested.emit()
+            self.show_failure("Generation stopped. Retry to revise your draft.")
 
     # ------------------------------------------------------------------
     # handlers
@@ -320,7 +354,7 @@ class PreviewWindow(QWidget):
 
     def _on_retry_send(self):
         retry_prompt = self._retry_input.text().strip()
-        if not retry_prompt:
+        if self._loading or not retry_prompt:
             return
         self.show_loading("Retrying…")
         self.retry_requested.emit(
@@ -328,9 +362,17 @@ class PreviewWindow(QWidget):
         )
 
     def _on_done(self):
-        self._clipboard.copy_to_clipboard(self._result_box.toPlainText())
+        try:
+            self._clipboard.copy_to_clipboard(self._result_box.toPlainText())
+        except ClipboardError as exc:
+            self._status.setText(str(exc))
+            self._status.show()
+            self.adjustSize()
+            return
         self._done_btn.setText("Copied!")
         self._done_btn.setEnabled(False)
+        self._retry_btn.setEnabled(False)
+        self._retry_input.hide()
         self._bounce_done_btn()
         QTimer.singleShot(900, self.close)
 
@@ -362,6 +404,9 @@ class PreviewWindow(QWidget):
         self._bounce_out.start()
 
     def closeEvent(self, event):
+        if self._loading:
+            self.cancel_requested.emit()
+            self._loading = False
         try:
             ThemeManager.changed.disconnect(self._apply_theme)
         except Exception:

@@ -2,13 +2,13 @@
 model_manager.py — resume-capable download using model_registry
 """
 
-import os
 import urllib.request
 import urllib.error
 from pathlib import Path
+from threading import Event
 from typing import Callable
 
-from ghostwrite.models.model_registry import MODELS, get_model_path, get_model_dir
+from ghostwrite.models.model_registry import MODELS, get_model_path
 
 CHUNK_SIZE = 1024 * 256
 TIMEOUT    = 30
@@ -22,8 +22,10 @@ def is_model_downloaded(tier: str) -> bool:
 def download_model(
     tier: str,
     progress_cb: Callable[[int, int], None] | None = None,
-    cancel_flag: list[bool] | None = None,
+    cancel_flag: Event | None = None,
 ) -> Path:
+    if cancel_flag and cancel_flag.is_set():
+        raise InterruptedError("Download cancelled")
     info = MODELS[tier]
     dest = get_model_path(tier)
     tmp  = dest.with_suffix(".part")
@@ -39,15 +41,14 @@ def download_model(
     except urllib.error.URLError as e:
         raise ConnectionError(f"Could not connect to download server: {e}") from e
 
-    content_range = response.headers.get("Content-Range", "")
-    total = int(content_range.split("/")[-1]) if content_range else int(response.headers.get("Content-Length", 0))
-    downloaded = resume_from
-
-    try:
+    with response:
+        content_range = response.headers.get("Content-Range", "")
+        total = int(content_range.split("/")[-1]) if content_range else int(response.headers.get("Content-Length", 0))
+        downloaded = resume_from
         mode = "ab" if resume_from > 0 else "wb"
         with open(tmp, mode) as f:
             while True:
-                if cancel_flag and cancel_flag[0]:
+                if cancel_flag and cancel_flag.is_set():
                     raise InterruptedError("Download cancelled")
                 try:
                     chunk = response.read(CHUNK_SIZE)
@@ -59,8 +60,8 @@ def download_model(
                 downloaded += len(chunk)
                 if progress_cb:
                     progress_cb(downloaded, total)
-    except InterruptedError:
-        raise
+    if cancel_flag and cancel_flag.is_set():
+        raise InterruptedError("Download cancelled")
 
     tmp.rename(dest)
     return dest

@@ -25,7 +25,13 @@ The default tests use offscreen Qt, temporary settings and no downloads. They sk
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-For the cached Fast model integration test and timing harness, see the [Phase 0 baseline](docs/phase-0.md).
+For the cached Fast model integration test and timing harness, see the [Phase 0 baseline](docs/phase-0.md). The [Phase 1 report](docs/phase-1.md) covers reliability tests and Windows selection checks.
+
+## Recovery and cancellation
+
+- Choose **Stop generating** to restore your previous draft, or close the preview to cancel. A new selection supersedes the previous request.
+- Use **Retry startup** from the tray after a failed launch. GhostWrite signals readiness after model warm-up completes.
+- GhostWrite records event names and exception types in a rotating log at `%LOCALAPPDATA%\GhostWrite\events.log`. Prompts, clipboard data and responses are excluded.
 
 ## Source layout
 
@@ -44,4 +50,4 @@ For the cached Fast model integration test and timing harness, see the [Phase 0 
 
 ## Current limitations
 
-This is a development baseline. Use sample text during testing. The clipboard implementation only saves plain text and can lose the prior contents on failure. Selections beyond 3,000 characters are silently shortened. Avoid overlapping requests. Interrupted downloads and tray status updates can be unreliable. Review names, dates and meaning before copying a rewrite.
+GhostWrite skips selection capture if it cannot safely back up a clipboard format. It uses Ctrl+Insert for VS Code and Ctrl+C elsewhere. Applications that block simulated copy or use a separate clipboard owner may be incompatible. Selections beyond 3,000 characters are silently shortened. Interrupted model downloads still need stronger validation. Review names, dates and meaning before copying a rewrite.

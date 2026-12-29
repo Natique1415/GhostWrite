@@ -326,6 +326,10 @@ class PopupWindow(QWidget):
         return super().eventFilter(obj, event)
 
     def _submit(self, prompt: str):
+        if not self._input.isEnabled():
+            return
+        self._input.setEnabled(False)
+        self._command_list.setEnabled(False)
         self._animate_out(lambda: (
             self.submitted.emit(self._selected_text, prompt),
             QTimer.singleShot(300, self.close)
@@ -366,6 +370,8 @@ class PopupWindow(QWidget):
         self.move(self._pos_x, self._pos_y)
 
     def closeEvent(self, event):
+        if hasattr(self, "_fade_out"):
+            self._fade_out.stop()
         try:
             ThemeManager.changed.disconnect(self._apply_theme)
         except Exception:
