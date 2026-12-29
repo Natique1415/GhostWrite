@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+.gw/
+venv/
+env/
+.env/
+*.venv
+
+# PyInstaller
+build/
+dist/
+*.spec.bak
+
+# Models — too large for git, download on first launch
+*.gguf
+*.part
+
+# App data / settings (user specific)
+settings.json
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Logs
+*.log
