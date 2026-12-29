@@ -15,9 +15,9 @@ from PyQt6.QtGui import (
     QColor, QKeyEvent, QScreen, QPainter, QPainterPath, QPalette,
 )
 
-from theme import ThemeManager
-from prompt_builder import VISIBLE_COMMANDS
-from model_selector import ModelSelectorWindow
+from ghostwrite.ui.theme import ThemeManager
+from ghostwrite.inference.prompt_builder import VISIBLE_COMMANDS
+from ghostwrite.ui.model_selector import ModelSelectorWindow
 
 
 

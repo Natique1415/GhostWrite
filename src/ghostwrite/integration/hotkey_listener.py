@@ -14,7 +14,7 @@ import threading
 import time
 import keyboard
 from PyQt6.QtCore import QObject, pyqtSignal
-from clipboard_manager import ClipboardManager
+from ghostwrite.integration.clipboard_manager import ClipboardManager
 
 
 HOTKEY = "ctrl+alt+g"

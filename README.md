@@ -1,83 +1,47 @@
 # GhostWrite
 
-A lightweight AI writing shortcut for Windows.
-Select text anywhere → `Ctrl+Alt+G` → tell it what to do.
+A Windows tray app for editing selected text with Qwen2.5 and llama.cpp. Select text, press **Ctrl+Alt+G**, and type an instruction or choose a command such as `/fix`, `/formal` or `/shorter`. Review the streamed draft, edit or retry, then copy and paste it yourself.
 
----
+## Run from source
 
-## Setup
+Use Windows x64 with Python 3.13 and the Python launcher. From a PowerShell prompt in the project folder, run
 
-```bash
-# 1. clone / download the folder
-# 2. create a virtual environment (recommended)
-python -m venv venv
-venv\Scripts\activate
-
-# 3. install dependencies
-pip install -r requirements.txt
-
-# 4. run
-python main.py
+```powershell
+.\scripts\setup.ps1
+.\.venv\Scripts\python.exe -m ghostwrite
 ```
 
-> **Note:** The `keyboard` library may ask for elevated permissions on some
-> Windows setups. If the hotkey doesn't fire, try running as Administrator.
+Setup creates a local virtual environment, installs the pinned Windows CPU wheels, installs the source package in editable mode and checks dependencies. For the manual steps, see [BUILD.md](BUILD.md). The original `python main.py` launcher still works in the prepared environment.
 
----
+The first launch downloads the selected model from Hugging Face if it is missing. Fast uses a 398 MB Qwen2.5-0.5B-Instruct Q4_K_M file. With a cached model, inference runs locally without an API key. Use the tray menu to change models for the next launch or quit the app.
 
-## Usage
+Settings live in `%APPDATA%\GhostWrite\settings.json`. Model files live under `%APPDATA%\GhostWrite\models\`. Neither belongs in Git.
 
-1. Select any text in any app (Notepad, browser, VS Code, WhatsApp Web, etc.)
-2. Press `Ctrl+Alt+G`
-3. Type what you want:
-   - Natural language: `make this more formal`, `fix the grammar`, `make it shorter`
-   - Slash commands: `/fix`, `/formal`, `/casual`, `/shorter`, `/longer`, `/email`, `/summarize`
-4. Preview window shows the result
-5. Hit **Done** to copy to clipboard, or **Retry** to refine it
+## Check the installation
 
----
+The default tests use offscreen Qt, temporary settings and no downloads. They skip the optional real-model test.
 
-## Project Structure
-
-```
-ghostwrite/
-├── main.py              # entry point + controller
-├── hotkey_listener.py   # global shortcut (Ctrl+Alt+G)
-├── clipboard_manager.py # grab selected text, restore clipboard
-├── popup_window.py      # Raycast-style input popup
-├── preview_window.py    # before/after + retry/done UI
-├── llm_client.py        # async LLM calls (fake output in Phase 2)
-└── requirements.txt
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
----
+For the cached Fast model integration test and timing harness, see the [Phase 0 baseline](docs/phase-0.md).
 
-## Build Phases
+## Source layout
 
-| Phase | What | Status |
-|-------|------|--------|
-| 1 | Hotkey + clipboard grab + popup | ✅ Done |
-| 2 | Fake preview window (test UX without LLM) | ✅ Done |
-| 3 | Real LLM integration (OpenAI / Ollama / Claude) | 🔜 Next |
-| 4 | Retry logic with context | ✅ Scaffolded |
-| 5 | Intent parsing + smart routing | Later |
+| Path | Responsibility |
+| --- | --- |
+| `src/ghostwrite/app.py` | Tray controller and Windows startup |
+| `src/ghostwrite/core/` | Persistent settings |
+| `src/ghostwrite/integration/` | Global shortcut and clipboard |
+| `src/ghostwrite/inference/` | Prompt templates, llama.cpp service and streaming worker |
+| `src/ghostwrite/models/` | Model catalog, local paths and downloads |
+| `src/ghostwrite/ui/` | Command palette, preview, model selection and theme |
+| `tests/` | Offline checks and optional real-model integration test |
+| `benchmarks/` | Timing harness and raw baseline results |
+| `scripts/` | Developer setup |
+| `docs/` | Measurements and known limitations |
 
----
+## Current limitations
 
-## LLM Configuration (Phase 3 — coming soon)
-
-Create a `.env` file:
-
-```
-OPENAI_API_KEY=sk-...
-# or
-OLLAMA_BASE_URL=http://localhost:11434
-```
-
----
-
-## Known Limitations (MVP)
-
-- Windows only (global hotkey + clipboard simulation)
-- Some apps (e.g. certain games, admin-elevated windows) may block Ctrl+C simulation
-- Auto-paste is intentionally NOT implemented — manual paste is safer
+This is a development baseline. Use sample text during testing. The clipboard implementation only saves plain text and can lose the prior contents on failure. Selections beyond 3,000 characters are silently shortened. Avoid overlapping requests. Interrupted downloads and tray status updates can be unreliable. Review names, dates and meaning before copying a rewrite.

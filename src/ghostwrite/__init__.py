@@ -1,0 +1,1 @@
+"""GhostWrite for Windows."""

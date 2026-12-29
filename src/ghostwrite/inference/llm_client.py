@@ -3,7 +3,7 @@ llm_client.py
 """
 
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
-from llm_service import llm_service
+from ghostwrite.inference.llm_service import llm_service
 
 
 class LLMWorker(QObject):

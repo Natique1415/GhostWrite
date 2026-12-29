@@ -24,8 +24,8 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QColor, QPainter, QPainterPath
 
-from clipboard_manager import ClipboardManager
-from theme import ThemeManager
+from ghostwrite.integration.clipboard_manager import ClipboardManager
+from ghostwrite.ui.theme import ThemeManager
 
 
 class PreviewWindow(QWidget):

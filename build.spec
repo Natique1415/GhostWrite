@@ -4,7 +4,7 @@ block_cipher = None
 
 a = Analysis(
     ['main.py'],
-    pathex=['.'],
+    pathex=['src'],
     binaries=[
         ('.gw\\Lib\\site-packages\\llama_cpp\\lib\\llama.dll', 'llama_cpp\\lib'),
         ('.gw\\Lib\\site-packages\\llama_cpp\\lib\\ggml.dll',  'llama_cpp\\lib'),
@@ -12,7 +12,7 @@ a = Analysis(
         ('.gw\\Lib\\site-packages\\bin\\llama.dll',            'bin'),
     ],
     datas=[
-        ('icon.ico', '.'),
+        ('src/ghostwrite/icon.ico', '.'),
     ],
     hiddenimports=[
         'llama_cpp',
@@ -65,7 +65,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='icon.ico',
+    icon='src/ghostwrite/icon.ico',
     version='version_info.txt',
     uac_admin=True,        # always request elevation — fixes keyboard global hotkey
 )

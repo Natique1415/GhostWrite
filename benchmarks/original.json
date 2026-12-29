@@ -1,0 +1,81 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.5",
+  "llama_cpp_python": "0.3.38",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-11300H @ 3.10GHz",
+  "logical_processors": 8,
+  "ram_gib": 15.8,
+  "model": "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+  "model_bytes": 397808192,
+  "model_sha256": "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653",
+  "load_ms": 265.8,
+  "warm_up_ms": 591.1,
+  "median_first_chunk_ms": 185.9,
+  "median_completion_ms": 459.3,
+  "peak_working_set_mib": 562.1,
+  "runs": [
+    {
+      "command": "/fix",
+      "input": "She dont know where the keys are.",
+      "output": "She doesn't know where the keys are.",
+      "first_chunk_ms": 185.9,
+      "completion_ms": 317.8
+    },
+    {
+      "command": "/formal",
+      "input": "hey sam, can you send the revised quote by 3 pm on Thursday?",
+      "output": "Subject: Request for Revised Quote\n\nDear [Recipient's Name],\n\nI hope this message finds you well. I am writing to request that the revised quote be sent by 3 PM on Thursday.\n\nThank you for your attention to this matter.\n\nBest regards,\n\n[Your Full Name]  \n[Your Position]  \n[Your Contact Information]",
+      "first_chunk_ms": 164.2,
+      "completion_ms": 1256.9
+    },
+    {
+      "command": "/shorter",
+      "input": "I am writing to let you know that our meeting will take place on Friday at 10 am.",
+      "output": "I'm sending this to inform you that our meeting will be at 10 am on Friday.",
+      "first_chunk_ms": 226.5,
+      "completion_ms": 586.8
+    },
+    {
+      "command": "/fix",
+      "input": "She dont know where the keys are.",
+      "output": "She doesn't know where the keys are.",
+      "first_chunk_ms": 208.7,
+      "completion_ms": 359.8
+    },
+    {
+      "command": "/formal",
+      "input": "hey sam, can you send the revised quote by 3 pm on Thursday?",
+      "output": "Subject: Request for Revised Quote\n\nDear [Recipient's Name],\n\nI hope this message finds you well. I am writing to request that the revised quote be sent by 3 PM on Thursday.\n\nThank you for your attention to this matter.\n\nSincerely,\n\n[Your Full Name]",
+      "first_chunk_ms": 231.5,
+      "completion_ms": 1200.5
+    },
+    {
+      "command": "/shorter",
+      "input": "I am writing to let you know that our meeting will take place on Friday at 10 am.",
+      "output": "I'll be meeting on Friday at 10 am.",
+      "first_chunk_ms": 188.2,
+      "completion_ms": 357.6
+    },
+    {
+      "command": "/fix",
+      "input": "She dont know where the keys are.",
+      "output": "She doesn't know where the keys are.",
+      "first_chunk_ms": 157.1,
+      "completion_ms": 283.1
+    },
+    {
+      "command": "/formal",
+      "input": "hey sam, can you send the revised quote by 3 pm on Thursday?",
+      "output": "Subject: Request for Revised Quote\n\nDear [Recipient's Name],\n\nI hope this message finds you well. I am writing to request that the revised quote be sent by 3 PM on Thursday.\n\nThank you for your attention to this matter.\n\nSincerely,\n\n[Your Full Name]",
+      "first_chunk_ms": 166.9,
+      "completion_ms": 967.8
+    },
+    {
+      "command": "/shorter",
+      "input": "I am writing to let you know that our meeting will take place on Friday at 10 am.",
+      "output": "I'm sending this to inform you that our meeting will be at 10 am on Friday.",
+      "first_chunk_ms": 181.6,
+      "completion_ms": 459.3
+    }
+  ]
+}

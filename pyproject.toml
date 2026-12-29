@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ghostwrite"
+version = "1.0.0"
+description = "A Windows writing assistant with local Qwen inference"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PyQt6==6.11.0",
+    "keyboard==0.13.5",
+    "pyperclip==1.11.0",
+    "llama-cpp-python==0.3.38",
+]
+
+[project.gui-scripts]
+ghostwrite = "ghostwrite.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ghostwrite = ["icon.ico"]

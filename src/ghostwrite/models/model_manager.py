@@ -8,14 +8,14 @@ import urllib.error
 from pathlib import Path
 from typing import Callable
 
-from model_registry import MODELS, get_model_path, get_model_dir
+from ghostwrite.models.model_registry import MODELS, get_model_path, get_model_dir
 
 CHUNK_SIZE = 1024 * 256
 TIMEOUT    = 30
 
 
 def is_model_downloaded(tier: str) -> bool:
-    from model_registry import is_downloaded
+    from ghostwrite.models.model_registry import is_downloaded
     return is_downloaded(tier)
 
 

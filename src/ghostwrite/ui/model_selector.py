@@ -9,9 +9,9 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal, QPropertyAnimation, QEasingCurve, QPoint, pyqtProperty
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QScreen
 
-from theme import ThemeManager
-from model_registry import MODELS, is_downloaded, stars, format_size
-import settings as Settings
+from ghostwrite.ui.theme import ThemeManager
+from ghostwrite.models.model_registry import MODELS, is_downloaded, stars, format_size
+from ghostwrite.core import settings as Settings
 
 
 class ModelCard(QWidget):

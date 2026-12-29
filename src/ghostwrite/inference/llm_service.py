@@ -6,9 +6,9 @@ import os
 from typing import Iterator, Callable
 from llama_cpp import Llama
 
-from model_registry import get_model_path
-from prompt_builder import build_prompt
-import settings as Settings
+from ghostwrite.models.model_registry import get_model_path
+from ghostwrite.inference.prompt_builder import build_prompt
+from ghostwrite.core import settings as Settings
 
 
 class LLMService:
