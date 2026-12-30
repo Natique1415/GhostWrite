@@ -1,5 +1,5 @@
 """
-preview_window.py — with streaming token support
+preview_window.py with streaming token support
 """
 
 from time import perf_counter
@@ -76,7 +76,10 @@ class PreviewWindow(QWidget):
         self._header.setObjectName("PreviewHeader")
         hl = QHBoxLayout(self._header)
         hl.setContentsMargins(16, 10, 16, 10)
-        self._prompt_label = QLabel("GHOSTWRITE")
+        mark = QLabel()
+        mark.setPixmap(self.windowIcon().pixmap(24, 24))
+        hl.addWidget(mark)
+        self._prompt_label = QLabel("GhostWrite")
         self._prompt_label.setObjectName("PromptLabel")
         hl.addWidget(self._prompt_label)
         self._prompt_value = QLabel()
@@ -86,7 +89,7 @@ class PreviewWindow(QWidget):
         hl.addWidget(self._prompt_value)
         hl.addStretch()
 
-        self._model_label = QLabel(f"{self._model.label} · {self._model.parameters}" if self._model else "")
+        self._model_label = QLabel(f"{self._model.label}  {self._model.parameters}" if self._model else "")
         hl.addWidget(self._model_label)
         self._close_btn = QPushButton("✕")
         self._close_btn.setObjectName("CloseBtn")
@@ -106,10 +109,10 @@ class PreviewWindow(QWidget):
         # body
         body = QWidget()
         bl = QVBoxLayout(body)
-        bl.setContentsMargins(14, 14, 14, 10)
+        bl.setContentsMargins(20, 12, 20, 18)
         bl.setSpacing(10)
 
-        self._orig_label = QLabel("ORIGINAL")
+        self._orig_label = QLabel("Original")
         self._orig_label.setObjectName("SectionLabel")
         bl.addWidget(self._orig_label)
 
@@ -117,10 +120,10 @@ class PreviewWindow(QWidget):
         self._original_box.setObjectName("OriginalBox")
         self._original_box.setReadOnly(True)
         self._original_box.setPlainText(self._original)
-        self._original_box.setFixedHeight(90)
+        self._original_box.setFixedHeight(100)
         bl.addWidget(self._original_box)
 
-        self._result_label = QLabel("REWRITTEN  ·  EDITABLE")
+        self._result_label = QLabel("Rewrite")
         self._result_label.setObjectName("SectionLabel")
         bl.addWidget(self._result_label)
 
@@ -130,13 +133,19 @@ class PreviewWindow(QWidget):
         self._result_box.setFixedHeight(150)
         bl.addWidget(self._result_box)
 
-        self._changes_label = QLabel("CHANGES     ·     Underlined additions     /     Struck-through removals")
+        self._changes_label = QLabel("Changes")
+        self._legend = QLabel("Additions are underlined. Removals are crossed out.")
         self._changes_box = QTextEdit()
         self._changes_box.setReadOnly(True)
-        self._changes_box.setFixedHeight(290)
+        self._changes_box.setFixedHeight(302)
         self._changes_box.setAccessibleName("Highlighted changes")
-        for widget in (self._changes_label, self._changes_box):
-            bl.addWidget(widget)
+        change_heading = QHBoxLayout()
+        change_heading.addWidget(self._changes_label)
+        change_heading.addStretch()
+        change_heading.addWidget(self._legend)
+        bl.addLayout(change_heading)
+        bl.addWidget(self._changes_box)
+        for widget in (self._legend, self._changes_label, self._changes_box):
             widget.hide()
         for box in (self._result_box, self._original_box, self._changes_box):
             box.setAcceptRichText(False)
@@ -168,7 +177,7 @@ class PreviewWindow(QWidget):
         self._footer = QWidget()
         self._footer.setObjectName("PreviewFooter")
         fl = QHBoxLayout(self._footer)
-        fl.setContentsMargins(14, 10, 14, 12)
+        fl.setContentsMargins(20, 12, 20, 14)
         fl.setSpacing(10)
 
         self._changes_btn = QPushButton("Changes")
@@ -201,12 +210,13 @@ class PreviewWindow(QWidget):
         root.addWidget(self._footer)
 
     def _set_prompt(self, text):
-        self._prompt_value.setText(self.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, 285))
+        self._prompt_value.setText(self.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, 210))
 
     def _toggle_changes(self, checked):
         for w in (self._original_box, self._orig_label, self._result_box, self._result_label):
             w.setVisible(not checked)
         self._changes_box.setVisible(checked)
+        self._legend.setVisible(checked)
         self._changes_label.setVisible(checked)
         self._changes_btn.setText("Edit draft" if checked else "Changes")
         if checked:
@@ -271,25 +281,26 @@ class PreviewWindow(QWidget):
         self._close_btn.setStyleSheet(f"""
             QPushButton {{
                 background: transparent; border: none;
-                color: {t.SUBTEXT}; font-size: 12px; border-radius: 6px;
+                color: {t.SUBTEXT}; font-size: 13px; border-radius: 6px;
             }}
             QPushButton:hover {{ background: {'#2a2a2a' if t.mode == 'dark' else '#f0f0f0'}; color: {t.TEXT}; }}
         """)
         self._prompt_label.setStyleSheet(
-            f"color: {t.HINT}; font-size: 10px; letter-spacing: 1.2px; margin-right: 8px;"
+            f"color: {t.TEXT}; font-size: 16px; font-weight: 600; margin-right: 4px;"
         )
-        self._prompt_value.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 13px;")
+        self._prompt_value.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 13px; padding: 3px 9px; background: {t.BG}; border-radius: 8px;")
 
         for lbl in [self._orig_label, self._result_label, self._changes_label]:
             lbl.setStyleSheet(
-                f"color: {t.HINT}; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; margin-bottom: 2px;"
+                f"color: {t.TEXT}; font-size: 14px; font-weight: 600; margin-top: 3px;"
             )
 
-        self._status.setStyleSheet(f"color: {t.TEXT}; font-size: 13px;")
-        self._model_label.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 12px;")
-        self._stats.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 12px;")
+        self._status.setStyleSheet(f"color: {t.TEXT}; font-size: 14px;")
+        self._model_label.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 13px;")
+        self._legend.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 13px;")
+        self._stats.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 13px;")
 
-        box = f"border-radius: 9px; font: 15px 'Segoe UI'; padding: 10px; background: {t.PREV_BOX_BG}; border: 1px solid {t.PREV_BOX_BORDER};"
+        box = f"border-radius: 9px; font-size: 16px; padding: 11px; background: {t.PREV_BOX_BG}; border: 1px solid {t.PREV_BOX_BORDER};"
         self._changes_box.setStyleSheet(f"QTextEdit {{ {box} color: {t.TEXT}; }}")
         if self._changes_btn.isChecked():
             self._toggle_changes(True)
@@ -303,7 +314,7 @@ class PreviewWindow(QWidget):
         self._retry_input.setStyleSheet(f"""
             QLineEdit#RetryInput {{
                 background: {t.PREV_BOX_BG}; border: 1px solid {t.ACCENT};
-                border-radius: 8px; color: {t.TEXT}; font-size: 13px; padding: 9px 12px;
+                border-radius: 10px; color: {t.TEXT}; font-size: 14px; padding: 9px 12px;
             }}
         """)
         self._footer.setStyleSheet(f"""
@@ -317,16 +328,16 @@ class PreviewWindow(QWidget):
         self._retry_btn.setStyleSheet(f"""
             QPushButton#RetryBtn {{
                 background: transparent; border: 1px solid {t.BORDER};
-                border-radius: 8px; color: {t.SUBTEXT}; font-size: 13px; padding: 7px 18px;
+                border-radius: 10px; color: {t.SUBTEXT}; font-size: 14px; padding: 8px 18px;
             }}
             QPushButton#RetryBtn:hover, QPushButton#RetryBtn:focus {{ border-color: {t.SUBTEXT}; color: {t.TEXT}; }}
         """)
         self._done_btn.setStyleSheet(f"""
             QPushButton#DoneBtn {{
-                background: {t.ACCENT}; border: none; border-radius: 8px;
-                color: white; font-size: 13px; font-weight: 600; padding: 7px 20px;
+                background: {t.ACCENT}; border: none; border-radius: 10px;
+                color: white; font-size: 14px; font-weight: 600; padding: 8px 20px;
             }}
-            QPushButton#DoneBtn:hover {{ background: #6875f5; }}
+            QPushButton#DoneBtn:hover {{ background: #1479ed; }}
             QPushButton#DoneBtn:disabled {{ background: {'#1e1e3a' if t.mode == 'dark' else '#e0e0f5'}; color: {'#444' if t.mode == 'dark' else '#aaa'}; }}
         """)
         self._changes_btn.setStyleSheet(self._retry_btn.styleSheet())
@@ -397,7 +408,7 @@ class PreviewWindow(QWidget):
         self.hide_loading()
         elapsed = perf_counter() - self._started
         if preferences.load()["stats"]:
-            self._stats.setText(f"First response  {(self._first-self._started)*1000:.0f} ms     ·     Total  {elapsed:.2f} s")
+            self._stats.setText(f"First response  {(self._first-self._started)*1000:.0f} ms        Total  {elapsed:.2f} s")
             self._stats.show()
             self.adjustSize()
         hint = review_hint(self._original, result)
@@ -460,7 +471,7 @@ class PreviewWindow(QWidget):
         QTimer.singleShot(900, self.close)
 
     def _bounce_done_btn(self):
-        """Scale the done button up slightly then back — satisfying micro-animation."""
+        """Scale the done button up slightly then back satisfying micro-animation."""
         orig = self._done_btn.geometry()
         expand = 3  # px to grow in each direction
 

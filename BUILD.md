@@ -15,6 +15,8 @@ The wheel hashes in `requirements.txt` target this Windows and Python combinatio
 
 ## Standalone executable
 
+The app, tray and Windows executable share `src/ghostwrite/icon.ico`. After editing [the SVG artwork](assets/ghostwrite.svg), run `.\.venv\Scripts\python.exe scripts/render_icon.py` to regenerate all ten sizes before building.
+
 Use the prepared environment above and install the x64 Microsoft Visual C++ Redistributable on the build machine if `System32\vcomp140.dll` is missing. Quit any running instance of GhostWrite before rebuilding or checking the shortcut.
 
 ```powershell

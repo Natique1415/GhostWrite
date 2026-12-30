@@ -1,5 +1,5 @@
 """
-popup_window.py — with fade-in + slide-down animation
+popup_window.py with fade-in + slide-down animation
 """
 
 from PyQt6.QtWidgets import (
@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import (
     Qt, pyqtSignal, QPropertyAnimation, QEasingCurve,
-    QPoint, QTimer, pyqtProperty,
+    QSize, QPoint, QTimer, pyqtProperty,
 )
 from PyQt6.QtGui import (
     QColor, QKeyEvent, QGuiApplication, QCursor, QPainter, QPainterPath, QPalette, QShortcut, QKeySequence,
@@ -99,10 +99,10 @@ class PopupWindow(QWidget):
         self._input.installEventFilter(self)
         tl.addWidget(self._input)
 
-        self._settings_btn = QPushButton(f"{self._model.label} · {self._model.parameters}" if self._model else "Model")
+        self._settings_btn = QPushButton(f"{self._model.label}  {self._model.parameters}" if self._model else "Model")
         self._settings_btn.setObjectName("ThemeBtn")
-        self._settings_btn.setFixedSize(104, 48)
-        self._settings_btn.setToolTip("Active model · Choose another model")
+        self._settings_btn.setFixedSize(116, 48)
+        self._settings_btn.setToolTip("Choose another model")
         self._settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._settings_btn.setFlat(True)
         self._settings_btn.clicked.connect(self.model_requested.emit)
@@ -155,7 +155,7 @@ class PopupWindow(QWidget):
         self._update_height()
 
     # ------------------------------------------------------------------
-    # animation — opacity + slide
+    # animation opacity + slide
     # ------------------------------------------------------------------
 
     def _get_opacity(self):
@@ -213,15 +213,15 @@ class PopupWindow(QWidget):
         self._selection.setStyleSheet(f"""
             background: {t.FOOTER_BG}; color: {t.SUBTEXT}; padding: 0 16px;
             border-top-left-radius: 13px; border-top-right-radius: 13px;
-            border-bottom: 1px solid {t.BORDER}; font: 13px 'Segoe UI';
+            border-bottom: 1px solid {t.BORDER}; font-size: 14px;
         """)
         summary = " ".join(self._selected_text[:512].split())
         self._selection.setText(self._selection.fontMetrics().elidedText(
-            "Selection   ·   " + summary, Qt.TextElideMode.ElideRight, self.width() - 38))
+            summary, Qt.TextElideMode.ElideRight, self.width() - 38))
         self._input.setStyleSheet(f"""
             QLineEdit {{
                 background: transparent; border: none;
-                color: {t.TEXT}; font-size: 15px;
+                color: {t.TEXT}; font-size: 16px;
                 padding: 14px 8px 14px 16px;
                 selection-background-color: {t.ACCENT};
             }}
@@ -231,7 +231,7 @@ class PopupWindow(QWidget):
         icon_color = t.TEXT if t.mode == "dark" else t.SUBTEXT
         icon_hover  = "#ffffff" if t.mode == "dark" else t.TEXT
         self._settings_btn.setStyleSheet(f"""
-            QPushButton {{ background: transparent; border: none; color: {icon_color}; font-size: 11px; letter-spacing: 0.5px; }}
+            QPushButton {{ background: transparent; border: none; color: {icon_color}; font-size: 13px; font-weight: 600; }}
             QPushButton:hover, QPushButton:focus {{ color: {icon_hover}; background: {t.ITEM_SEL}; border-radius: 7px; }}
         """)
         self._preferences_btn.setText("⚙")
@@ -246,8 +246,10 @@ class PopupWindow(QWidget):
             QListWidget {{
                 background: transparent; border: none;
                 outline: none; padding: 6px;
-                color: {t.SUBTEXT}; font-size: 13px;
+                color: {t.SUBTEXT}; font-size: 14px;
             }}
+            QLabel#command {{ font-size: 14px; font-weight: 600; color: {t.TEXT}; background: transparent; }}
+            QLabel#description {{ font-size: 14px; color: {t.SUBTEXT}; background: transparent; }}
             QListWidget::item {{
                 padding: 9px 10px; border-radius: 7px; color: {t.SUBTEXT};
             }}
@@ -272,7 +274,7 @@ class PopupWindow(QWidget):
                 border-bottom-left-radius: 13px;
                 border-bottom-right-radius: 13px;
             }}
-            QLabel#FooterHint {{ color: {t.HINT}; font-size: 11px; padding: 7px 0; }}
+            QLabel#FooterHint {{ color: {t.HINT}; font-size: 12px; padding: 7px 0; }}
         """)
 
         if hasattr(self, "_delegate"):
@@ -291,9 +293,27 @@ class PopupWindow(QWidget):
     def _populate_commands(self, commands):
         self._command_list.clear()
         for cmd, desc in commands:
-            item = QListWidgetItem(f"  {cmd}     {desc}")
+            item = QListWidgetItem()
+            item.setSizeHint(QSize(0, 40))
+            item.setToolTip(cmd)
+            item.setData(Qt.ItemDataRole.AccessibleTextRole, f"{cmd} {desc}")
             item.setData(Qt.ItemDataRole.UserRole, cmd)
             self._command_list.addItem(item)
+            row = QWidget()
+            row.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            layout = QHBoxLayout(row)
+            layout.setContentsMargins(14, 0, 12, 0)
+            command = QLabel(cmd, objectName="command")
+            command.setFixedWidth(155)
+            command.setToolTip(cmd)
+            command.setText(command.fontMetrics().elidedText(cmd, Qt.TextElideMode.ElideRight, 145))
+            layout.addWidget(command)
+            description = QLabel(objectName="description")
+            description.setTextFormat(Qt.TextFormat.PlainText)
+            description.setText(description.fontMetrics().elidedText(
+                desc, Qt.TextElideMode.ElideRight, self.width() - 245))
+            layout.addWidget(description, 1)
+            self._command_list.setItemWidget(item, row)
 
     def _filter_commands(self, prefix: str):
         filtered = [(c, d) for c, d in self._commands if prefix and c.startswith(prefix.lower())]

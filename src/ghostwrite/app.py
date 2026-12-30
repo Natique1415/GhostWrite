@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon, QMenu
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QIcon, QPixmap, QColor, QPainter
+from PyQt6.QtGui import QIcon
 
 from ghostwrite.integration.hotkey_listener import HotkeyListener
 from ghostwrite.ui.popup_window import PopupWindow
@@ -26,7 +26,7 @@ from ghostwrite.ui.model_selector import ModelSelectorWindow
 from ghostwrite.inference.llm_service import llm_service
 from ghostwrite.core import preferences, settings as Settings
 from ghostwrite.ui.preferences import PreferencesDialog
-from ghostwrite.ui.theme import ThemeManager
+from ghostwrite.ui.theme import ThemeManager, interface_font
 
 
 log = logging.getLogger("ghostwrite")
@@ -71,18 +71,7 @@ def _resource_path(filename: str) -> Path:
 
 
 def _load_icon() -> QIcon:
-    ico_path = _resource_path("icon.ico")
-    if ico_path.exists():
-        return QIcon(str(ico_path))
-    px = QPixmap(22, 22)
-    px.fill(QColor(0, 0, 0, 0))
-    p = QPainter(px)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setBrush(QColor("#5865f2"))
-    p.setPen(QColor(0, 0, 0, 0))
-    p.drawEllipse(2, 2, 18, 18)
-    p.end()
-    return QIcon(px)
+    return QIcon(str(_resource_path("icon.ico")))
 
 
 class GhostWrite(QObject):
@@ -94,6 +83,8 @@ class GhostWrite(QObject):
         super().__init__()
         self._app = app
         self._icon = _load_icon()
+        app.setWindowIcon(self._icon)
+        app.setFont(interface_font())
         self._stopping = threading.Event()
         self._background = ThreadPoolExecutor(max_workers=1, thread_name_prefix="setup")
         self._cancel_job = threading.Event()
@@ -130,7 +121,7 @@ class GhostWrite(QObject):
 
     def _build_tray(self):
         tray = QSystemTrayIcon(self._icon, self)
-        tray.setToolTip("GhostWrite — starting…")
+        tray.setToolTip("GhostWrite is starting…")
         self._menu = menu = QMenu()
         menu.addAction("GhostWrite").setEnabled(False)
         menu.addSeparator()
@@ -168,12 +159,12 @@ class GhostWrite(QObject):
         elif self._generating:
             text = "Processing…"
         else:
-            text = self._download_status or f"Ready  •  Ctrl+Alt+{self._hotkey.key}"
+            text = self._download_status or f"Ready (Ctrl+Alt+{self._hotkey.key})"
         self._status_action.setText(text)
-        self._tray.setToolTip(f"GhostWrite — {text}")
+        self._tray.setToolTip(f"GhostWrite\n{text}")
         label = MODELS[self._active or self._target].label
         if self._pending and self._active:
-            label += f"  •  {MODELS[self._pending].label} on restart"
+            label += f" ({MODELS[self._pending].label} on restart)"
         self._model_action.setText(f"Model: {label}")
         self._change_action.setText("View progress…" if self._working else "Choose model…")
         self._retry_action.setEnabled(not self._working)

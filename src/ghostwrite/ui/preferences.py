@@ -23,7 +23,7 @@ class PreferencesDialog(QDialog):
         data = preferences.load()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 22, 24, 22)
-        layout.setSpacing(12)
+        layout.setSpacing(15)
         layout.addWidget(QLabel("Preferences", objectName="title"))
         row = QHBoxLayout()
         row.addWidget(QLabel("Global shortcut"))
@@ -43,7 +43,7 @@ class PreferencesDialog(QDialog):
         layout.addWidget(self.stats)
         layout.addSpacing(4)
         layout.addWidget(QLabel("Custom commands", objectName="section"))
-        layout.addWidget(QLabel("One per line. Instructions are saved locally as plain text."))
+        layout.addWidget(QLabel("Add one command per line. Saved locally as plain text."))
         self.commands = QPlainTextEdit(data["commands"])
         self.commands.setTabChangesFocus(True)
         self.commands.setAccessibleName("Custom commands")
@@ -65,14 +65,16 @@ class PreferencesDialog(QDialog):
         layout.addLayout(row)
         t = ThemeManager
         self.setStyleSheet(f"""
-            QDialog, QWidget {{ background: {t.BG}; color: {t.TEXT}; font: 14px 'Segoe UI'; }}
-            #title {{ font-size: 23px; font-weight: 600; }}
+            QDialog, QWidget {{ background: {t.BG}; color: {t.TEXT}; font-size: 14px; }}
+            #title {{ font-size: 25px; font-weight: 600; }}
             #section {{ font-weight: 600; }}
             QPlainTextEdit, QComboBox, QPushButton {{
                 background: {t.PREV_BOX_BG}; border: 1px solid {t.BORDER};
-                padding: 8px; border-radius: 6px;
+                padding: 8px; border-radius: 10px;
             }}
-            QPushButton#save {{ background: {t.ACCENT}; color: white; }}
+            QComboBox {{ border-radius: 6px; }}
+            QPushButton#save {{ background: {t.ACCENT}; color: white; font-weight: 600; }}
+            QPushButton:hover {{ border-color: {t.ACCENT}; }}
             QCheckBox::indicator {{ width: 15px; height: 15px; border-radius: 4px;
                                     border: 1px solid {t.HINT}; }}
             QCheckBox::indicator:checked {{ background: {t.ACCENT}; border: 2px solid {t.TEXT}; }}

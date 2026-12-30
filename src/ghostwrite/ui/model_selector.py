@@ -18,7 +18,7 @@ class ModelSelectorWindow(QDialog):
         super().__init__(parent)
         self.setWindowTitle("GhostWrite")
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
-        self.setFixedWidth(474)
+        self.setFixedWidth(486)
         self._active = active
         self._pending = pending
         self._current_tier = selected or pending or active or settings.get("model_tier")
@@ -26,32 +26,53 @@ class ModelSelectorWindow(QDialog):
         self._finished = False
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 22, 24, 22)
+        root.setContentsMargins(26, 24, 26, 24)
         root.setSpacing(10)
         top = QHBoxLayout()
-        top.addWidget(QLabel("GHOSTWRITE", objectName="brand"))
+        mark = QLabel()
+        mark.setPixmap(self.windowIcon().pixmap(32, 32))
+        top.addWidget(mark)
+        top.addSpacing(3)
+        top.addWidget(QLabel("GhostWrite", objectName="brand"))
         top.addStretch()
         self._shortcut = QLabel(objectName="shortcut")
         top.addWidget(self._shortcut)
         self.refresh_shortcut()
         root.addLayout(top)
+        root.addSpacing(6)
         self._title = QLabel("Choose a model" if active else "Set up offline writing", objectName="title")
         root.addWidget(self._title)
         note = ("Your current model stays available. Restart GhostWrite to apply a change."
-                if active else "Choose a Qwen2.5 model. GhostWrite downloads it from Hugging Face once. Your writing stays on this computer.")
+                if active else "Download a Qwen2.5 model once from Hugging Face. Your writing stays on this computer.")
         self._note = QLabel(note)
         self._note.setWordWrap(True)
         root.addWidget(self._note)
         root.addSpacing(4)
         self._group = QButtonGroup(self)
         self._choices = {}
-        for tier in MODELS:
+        self._badges = {}
+        for tier, info in MODELS.items():
             button = QPushButton()
             button.setObjectName("model")
             button.setCheckable(True)
             button.setAutoDefault(False)
             button.clicked.connect(lambda _, value=tier: self._select(value))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setFixedHeight(76)
+            row = QHBoxLayout(button)
+            row.setContentsMargins(16, 9, 16, 9)
+            details = QVBoxLayout()
+            details.setSpacing(2)
+            details.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+            details.addWidget(QLabel(info.label, objectName="name"))
+            details.addWidget(QLabel(info.description))
+            row.addLayout(details, 1)
+            badge = QLabel(objectName="badge")
+            badge.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self._badges[tier] = badge
+            row.addWidget(badge)
+            for label in button.findChildren(QLabel):
+                label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             self._group.addButton(button)
             self._choices[tier] = button
             root.addWidget(button)
@@ -84,19 +105,22 @@ class ModelSelectorWindow(QDialog):
 
     def _style(self):
         t = ThemeManager
-        muted = "#b5b6c0" if t.mode == "dark" else "#505361"
+        muted = t.SUBTEXT
         self.setStyleSheet(f"""
             QDialog {{ background: {t.BG}; }}
-            QLabel {{ font: 13px 'Segoe UI'; color: {muted}; }}
-            #brand {{ font-size: 11px; font-weight: 700; letter-spacing: 2px; color: {t.TEXT}; }}
-            #shortcut {{ padding: 4px 9px; background: {t.ITEM_SEL}; border-radius: 5px; }}
-            #title {{ font-size: 23px; font-weight: 600; color: {t.TEXT}; }}
-            QPushButton {{ font: 13px 'Segoe UI'; background: {t.ITEM_SEL}; color: {t.TEXT};
+            QLabel {{ font-size: 14px; color: {muted}; }}
+            #brand {{ font-size: 17px; font-weight: 600; color: {t.TEXT}; }}
+            #shortcut {{ padding: 5px 10px; background: {t.PREV_BOX_BG}; border-radius: 8px; font-size: 13px; }}
+            #name {{ font-size: 16px; font-weight: 600; color: {t.TEXT}; }}
+            #badge {{ font-size: 13px; color: {t.SUBTEXT}; }}
+            #title {{ font-size: 25px; font-weight: 600; color: {t.TEXT}; }}
+            QPushButton {{ font-size: 14px; background: {t.PREV_BOX_BG}; color: {t.TEXT};
                            border: 1px solid {t.BORDER}; border-radius: 8px; padding: 9px 15px; }}
-            QPushButton#model {{ text-align: left; padding: 12px 15px; background: {t.PREV_BOX_BG}; }}
-            QPushButton#model:checked {{ background: {t.ITEM_SEL}; border: 2px solid {t.ACCENT}; padding: 11px 14px; }}
+            QPushButton#model {{ border-radius: 13px; padding: 0; background: {t.PREV_BOX_BG}; }}
+            QPushButton#model:checked {{ background: {t.ITEM_SEL}; border: 2px solid {t.ACCENT}; padding: 0; }}
             QPushButton:hover, QPushButton:focus {{ border-color: {t.ACCENT}; }}
-            QPushButton#primary {{ background: #505ce0; color: white; font-weight: 600; }}
+            QPushButton#primary {{ background: {t.ACCENT}; border-color: {t.ACCENT}; color: white; font-weight: 600; }}
+            QPushButton#primary:hover {{ background: #1479ed; }}
             QPushButton#primary:disabled {{ background: {t.ITEM_SEL}; color: {muted}; }}
             QProgressBar {{ background: {t.ITEM_SEL}; border: none; border-radius: 3px; }}
             QProgressBar::chunk {{ background: {t.ACCENT}; border-radius: 3px; }}
@@ -113,8 +137,9 @@ class ModelSelectorWindow(QDialog):
             elif is_downloaded(tier):
                 state = "On disk"
             elif get_model_path(tier).with_suffix(".part").is_file():
-                state += " · Partial"
-            button.setText(f"{info.label}   ·   {info.parameters}   ·   {state}\n{info.description}")
+                state = "Partial"
+            self._badges[tier].setText(f"{info.parameters}\n{state}")
+            button.setAccessibleName(f"{info.label}, {info.parameters}, {state}. {info.description}")
             button.setEnabled(not self._busy)
         self._choices[self._current_tier].setChecked(True)
 
@@ -122,7 +147,7 @@ class ModelSelectorWindow(QDialog):
         self._current_tier = tier
         self._refresh_choices()
         self._finished = tier == (self._pending or self._active)
-        self._status.setText("Select text, use the shortcut above, then type /fix or your own instruction.")
+        self._status.setText("Select text and use the shortcut above to start editing.")
         if self._finished:
             label = "Done"
         elif tier == self._active:
@@ -131,7 +156,7 @@ class ModelSelectorWindow(QDialog):
             label = "Verify and switch" if self._active else "Verify and start"
         else:
             label = "Resume download" if get_model_path(tier).with_suffix(".part").is_file() else "Download"
-            label += f"  ·  {MODELS[tier].size_label}"
+            label += f" ({MODELS[tier].size_label})"
         self._action.setText(label)
 
     def _submit(self):

@@ -54,6 +54,37 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(popup._input.text(), "/brief")
         self.assertIn("Balanced", popup._settings_btn.text())
 
+    def test_icon_sizes_and_model_accessibility(self):
+        from ghostwrite.app import _load_icon
+        from ghostwrite.ui.model_selector import ModelSelectorWindow
+
+        icon = _load_icon()
+        sizes = {size.width() for size in icon.availableSizes()}
+        self.assertTrue({16, 20, 24, 32, 40, 48, 64, 96, 128, 256}.issubset(sizes))
+        for size in sizes:
+            self.assertFalse(icon.pixmap(size, size).isNull())
+        selector = ModelSelectorWindow()
+        for tier, info in MODELS.items():
+            button = selector._choices[tier]
+            self.assertIn(info.label, button.accessibleName())
+            self.assertIn(info.description, button.accessibleName())
+            self.assertIn(info.parameters, selector._badges[tier].text())
+            button.click()
+            self.assertEqual(selector._current_tier, tier)
+
+    def test_palette_row_click_submits_command(self):
+        popup = PopupWindow("selected text")
+        submitted = Mock()
+        popup.submitted.connect(submitted)
+        popup.show()
+        popup._input.setText("/for")
+        QTest.qWait(180)
+        commands = popup._command_list
+        point = commands.visualItemRect(commands.item(0)).center()
+        QTest.mouseClick(commands.viewport(), Qt.MouseButton.LeftButton, pos=point)
+        QTest.qWait(250)
+        submitted.assert_called_once_with("selected text", "/formal")
+
     def test_invalid_or_conflicting_commands(self):
         for text in ("/fix = conflict", "/x = a\n/X = b", "name", "/missing = "):
             with self.assertRaises(ValueError):
