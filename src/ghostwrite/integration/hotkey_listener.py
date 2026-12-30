@@ -8,7 +8,7 @@ import win32con
 import win32gui
 from PyQt6.QtCore import QAbstractNativeEventFilter, QCoreApplication, QObject, pyqtSignal
 
-from ghostwrite.integration.clipboard_manager import ClipboardError, ClipboardManager
+from ghostwrite.integration.clipboard_manager import ClipboardError, ClipboardManager, SelectionUnavailable
 
 
 HOTKEY_ID = 0x4757
@@ -37,6 +37,7 @@ class _HotkeyFilter(QAbstractNativeEventFilter):
 class HotkeyListener(QObject):
     triggered = pyqtSignal(str)
     failed = pyqtSignal(str)
+    manual_requested = pyqtSignal()
 
     def __init__(self, parent=None, *, key="G"):
         super().__init__(parent)
@@ -107,6 +108,9 @@ class HotkeyListener(QObject):
             text = self._clipboard.get_selected_text()
             if not self._stopped.is_set():
                 self.triggered.emit(text)
+        except SelectionUnavailable:
+            if not self._stopped.is_set():
+                self.manual_requested.emit()
         except Exception as exc:
             log.warning("selection_failed error=%s", type(exc).__name__)
             if not self._stopped.is_set():

@@ -1,6 +1,7 @@
 # Windows x64, CPython 3.13. Includes development and benchmark tools.
 --only-binary=:all:
 --require-hashes
+comtypes==1.4.13 --hash=sha256:21546210748ba52e839e52112124b16ffab7d7fb68096493165fbc249e9023ad
 diskcache==5.6.4 --hash=sha256:b7e1a5b62f7a3846abce2e809251c681af45e53f6b1f2ef30d354026cdafb622
 Jinja2==3.1.6 --hash=sha256:85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67
 keyboard==0.13.5 --hash=sha256:8e9c2422f1217e0bd84489b9ecd361027cc78415828f4fe4f88dd4acd587947b

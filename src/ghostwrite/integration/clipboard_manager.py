@@ -13,6 +13,8 @@ import win32con
 import win32gui
 import win32process
 
+from ghostwrite.integration.selection import selected_text
+
 _kernel = ctypes.WinDLL("kernel32", use_last_error=True)
 _kernel.GlobalAlloc.argtypes = (ctypes.c_uint, ctypes.c_size_t)
 _kernel.GlobalAlloc.restype = ctypes.c_void_p
@@ -25,6 +27,10 @@ _kernel.GlobalFree.restype = ctypes.c_void_p
 
 class ClipboardError(Exception):
     """Safe explanation for the user. Never include clipboard data."""
+
+
+class SelectionUnavailable(ClipboardError):
+    """The source app did not expose a selection without using the clipboard."""
 
 
 @contextmanager
@@ -134,9 +140,19 @@ class ClipboardManager:
 
     def _capture(self, hwnd, target):
         target_pid = win32process.GetWindowThreadProcessId(target)[1]
-        with _open(hwnd):
-            saved = _snapshot()
-            before = clipboard.GetClipboardSequenceNumber()
+        try:
+            with _open(hwnd):
+                saved = _snapshot()
+                before = clipboard.GetClipboardSequenceNumber()
+        except (ClipboardError, OSError, clipboard.error):
+            # Release the clipboard lock first. Never send Copy without a backup.
+            try:
+                text = selected_text(target, target_pid)
+            except Exception:
+                text = ""
+            if text.strip():
+                return text
+            raise SelectionUnavailable("Enter your text to continue. Your clipboard is unchanged.") from None
 
         # VS Code Vim can consume Ctrl+C as an exit from visual mode.
         try:

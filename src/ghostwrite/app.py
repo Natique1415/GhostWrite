@@ -25,6 +25,7 @@ from ghostwrite.models.model_registry import MODELS, is_downloaded
 from ghostwrite.ui.model_selector import ModelSelectorWindow
 from ghostwrite.inference.llm_service import llm_service
 from ghostwrite.core import preferences, settings as Settings
+from ghostwrite.ui.feedback import Feedback
 from ghostwrite.ui.preferences import PreferencesDialog
 from ghostwrite.ui.theme import ThemeManager, interface_font
 
@@ -98,6 +99,7 @@ class GhostWrite(QObject):
         self._generating = False
         self._download_status = ""
         self._startup_status = "Starting…"
+        self._notice = self._manual = None
         self._popup: PopupWindow | None = None
         self._preview: PreviewWindow | None = None
         self._selector: ModelSelectorWindow | None = None
@@ -109,6 +111,7 @@ class GhostWrite(QObject):
         self._tray.show()
 
         self._hotkey.triggered.connect(self._on_hotkey)
+        self._hotkey.manual_requested.connect(self._enter_text)
         self._hotkey.failed.connect(self._notify_error)
         self._llm.token_ready.connect(self._on_token)
         self._llm.result_ready.connect(self._on_result_ready)
@@ -171,7 +174,31 @@ class GhostWrite(QObject):
 
     def _notify_error(self, message):
         if not self._stopping.is_set():
-            self._tray.showMessage("GhostWrite", message, QSystemTrayIcon.MessageIcon.Warning, 5000)
+            self._show_notice(message)
+
+    def _show_notice(self, message):
+        if self._notice:
+            self._notice.close()
+        self._notice = Feedback(message)
+        self._notice.show()
+
+    def _enter_text(self):
+        if self._stopping.is_set():
+            return
+        if not self._ready:
+            self._notify_error(self._startup_status)
+            return
+        if self._manual and self._manual.isVisible():
+            self._manual.activateWindow()
+            return
+        self._manual = Feedback(
+            "This app didn't expose the selection. Your clipboard is unchanged.", manual=True)
+        self._manual.accepted.connect(self._submit_manual)
+        self._manual.show()
+        self._manual.activateWindow()
+
+    def _submit_manual(self):
+        self._on_hotkey(self._manual.editor.toPlainText())
 
     def shutdown(self):
         if self._stopping.is_set():
@@ -179,6 +206,9 @@ class GhostWrite(QObject):
         self._stopping.set()
         self._cancel_job.set()
         self._tray.hide()
+        for window in (self._manual, self._notice):
+            if window:
+                window.close()
         self._llm.cancel()
         self._hotkey.stop()
         self._llm.shutdown()
@@ -303,7 +333,7 @@ class GhostWrite(QObject):
             self._notify_error(message)
         elif self._pending:
             message = f"Restart GhostWrite to use {MODELS[tier].label}."
-            self._tray.showMessage("GhostWrite", message)
+            self._show_notice(message)
         else:
             message = f"Select text in another app and press Ctrl+Alt+{self._hotkey.key}."
         if self._selector:
@@ -428,6 +458,8 @@ def main():
         # Offline check for a packaged build. No tray, registration or user input.
         app = QApplication(sys.argv)
         try:
+            from ghostwrite.integration.selection import automation
+            automation()
             if _load_icon().isNull() or not is_model_downloaded("fast"):
                 sys.exit(2)
             llm_service.load(tier="fast")

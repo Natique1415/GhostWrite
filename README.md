@@ -78,4 +78,4 @@ The preview flags some changes to numbers, dates, times and negation. It also lo
 
 ## Current limitations
 
-GhostWrite skips selection capture if it cannot safely back up a clipboard format. It uses Ctrl+Insert for VS Code and Ctrl+C elsewhere. Applications that block simulated copy or use a separate clipboard owner may be incompatible. The small model can omit details, change intent or leave a draft unchanged.
+If the clipboard is busy or contains formats GhostWrite cannot preserve, GhostWrite asks Windows for the focused text selection without sending a copy shortcut. If the application does not expose a single selection, a manual text editor opens. It uses Ctrl+Insert for VS Code and Ctrl+C elsewhere. Applications that block simulated copy or use a separate clipboard owner may be incompatible. The small model can omit details, change intent or leave a draft unchanged.

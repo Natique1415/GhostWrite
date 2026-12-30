@@ -31,6 +31,7 @@ class ClipboardMemoryTests(unittest.TestCase):
 class ClipboardTests(unittest.TestCase):
     def setUp(self):
         self.manager = cm.ClipboardManager()
+        self.selected = self.enterContext(patch.object(cm, "selected_text", return_value=""))
         self.cb = self.enterContext(patch.object(cm, "clipboard", spec=cm.clipboard))
         self.cb.error = OSError
         self.cb.CF_UNICODETEXT = 13
@@ -102,10 +103,38 @@ class ClipboardTests(unittest.TestCase):
             self.manager.get_selected_text()
         self.cb.EnumClipboardFormats.side_effect = [13, 0]
         self.cb.GetGlobalMemory.side_effect = OSError("read failure")
-        with self.assertRaises(OSError):
+        with self.assertRaises(cm.SelectionUnavailable):
             self.manager.get_selected_text()
         self.keys.assert_not_called()
         self.cb.EmptyClipboard.assert_not_called()
+
+    def test_unsupported_snapshot_uses_selection_after_unlock(self):
+        self.cb.EnumClipboardFormats.side_effect = [15, 0]
+
+        def read(target, pid):
+            self.cb.CloseClipboard.assert_called_once()
+            self.assertEqual((target, pid), (100, 2))
+            return "selected"
+
+        self.selected.side_effect = read
+        self.assertEqual(self.manager.get_selected_text(), "selected")
+        self.keys.assert_not_called()
+        self.cb.EmptyClipboard.assert_not_called()
+
+    def test_protected_field_never_requests_text(self):
+        from ghostwrite.integration import selection
+        api = Mock()
+        element = api.GetFocusedElement.return_value
+        element.CurrentProcessId = 2
+        element.CurrentIsPassword = True
+        with patch.object(selection, "automation", return_value=(api, Mock())), patch.object(
+            selection.win32gui, "GetForegroundWindow", return_value=100
+        ):
+            self.assertEqual(selection._read(100, 2), "")
+            element.CurrentIsPassword = False
+            element.CurrentProcessId = 5
+            self.assertEqual(selection._read(100, 2), "")
+            element.GetCurrentPattern.assert_not_called()
 
     def test_no_selection_never_returns_old_text(self):
         self.cb.GetClipboardSequenceNumber.side_effect = None

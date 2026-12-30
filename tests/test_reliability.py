@@ -43,7 +43,7 @@ class ReliabilityTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, APPDATA=temp.name))
         self.enterContext(patch("urllib.request.urlopen", side_effect=AssertionError("Network")))
         self.enterContext(patch.object(QSystemTrayIcon, "show"))
-        self.notify = self.enterContext(patch.object(QSystemTrayIcon, "showMessage"))
+        self.notify = self.enterContext(patch.object(app.GhostWrite, "_show_notice"))
 
     def tearDown(self):
         self.qt.closeAllWindows()
@@ -302,6 +302,17 @@ class ReliabilityTests(unittest.TestCase):
         preview.finish_generation("Meet Friday")
         self.assertFalse(preview._status.isVisible())
         preview.close()
+
+    def test_manual_entry_reaches_palette_without_touching_clipboard(self):
+        controller = self.controller()
+        controller._ready = True
+        controller._hotkey.manual_requested.emit()
+        dialog = controller._manual
+        self.assertTrue(dialog.isVisible())
+        dialog.editor.setPlainText("Example text")
+        dialog.accept()
+        self.assertEqual(controller._popup._selected_text, "Example text")
+        self.assertTrue(controller._popup.isVisible())
 
     def test_copy_failure_keeps_result_available(self):
         preview = PreviewWindow("a", "edited", "/fix")

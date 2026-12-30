@@ -4,6 +4,9 @@ from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_dynamic_libs
 
+from comtypes.client import GetModule
+
+uia = GetModule("UIAutomationCore.dll")
 native = collect_dynamic_libs("llama_cpp")
 if not native:
     raise RuntimeError("The Windows llama.cpp CPU wheel is missing its DLLs")
@@ -18,6 +21,7 @@ a = Analysis(
     ["main.py"],
     pathex=["src"],
     binaries=native,
+    hiddenimports=[uia.__name__, uia.CUIAutomation.__module__],
     datas=[("src/ghostwrite/icon.ico", ".")],
     excludes=["tkinter", "matplotlib", "pandas", "scipy"],
 )
