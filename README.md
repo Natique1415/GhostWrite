@@ -1,6 +1,30 @@
-# GhostWrite
+<p align="center"><img src="assets/ghostwrite.svg" width="88" alt="GhostWrite icon"></p>
+<h1 align="center">GhostWrite</h1>
+<p align="center"><strong>Write better. Anywhere. Offline.</strong></p>
 
-A Windows tray app for editing selected text with Qwen2.5 and llama.cpp. Select text, press **Ctrl+Alt+G**, and type an instruction or choose a command such as `/fix`, `/formal` or `/shorter`. Review the streamed draft, edit or retry, then copy and paste it yourself.
+Select text in a Windows app and press **Ctrl+Alt+G**. GhostWrite streams a rewrite on your CPU, highlights the changes and lets you edit the draft before copying it. After model setup, writing works offline without an API key.
+
+[![GhostWrite changing the tone of a message to Sam and highlighting the edits](docs/media/preview.gif)](docs/media/ghostwrite.mp4)
+
+**[Watch the 53-second walkthrough](docs/media/ghostwrite.mp4)** · [Installation](docs/installation.md) · [Architecture and privacy](docs/architecture.md) · [Benchmarks](docs/benchmarks.md)
+
+The walkthrough uses real local model output and GhostWrite windows. The email and notes editors, shortcut delivery and clipboard are simulated for the recording.
+
+## Try a rewrite
+
+| | Text |
+| --- | --- |
+| Selection | hey sam, can you send the revised quote by 3 pm on Thursday? |
+| `/formal` | Hello Sam, please send the revised quote by 3 pm on Thursday. |
+| After asking for a polite question | Hello Sam, can you please send the revised quote by 3 pm on Thursday? |
+
+Use **Ctrl+D** to compare individual words or **Ctrl+R** to refine the draft. Try `/fix`, `/shorter` or any of the 28 built-in commands.
+
+## Under the hood
+
+Python and PyQt6 connect a Windows global shortcut to a serialized llama.cpp worker. Qwen2.5 runs from quantized GGUF files. The model manager resumes partial transfers and verifies the pinned SHA-256 digest before replacing a cached file.
+
+The **398 MB Fast model** completed a short rewrite in a median **359 ms** on an Intel Core i5-11300H. This covers 60 service calls across 20 prompts and excludes startup and UI. See [raw results and limitations](docs/benchmarks.md).
 
 ## Run on Windows
 
@@ -25,7 +49,7 @@ Settings live in `%APPDATA%\GhostWrite\settings.json`. Model files live under `%
 
 ## Check the installation
 
-The default tests use offscreen Qt, temporary settings and no downloads. They skip the optional real-model test.
+The default tests use offscreen Qt, temporary settings and no downloads. They skip two checks that require cached weights.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
@@ -72,10 +96,16 @@ The preview flags some changes to numbers, dates, times and negation. It also lo
 | `src/ghostwrite/models/` | Model catalog, local paths and downloads |
 | `src/ghostwrite/ui/` | Command palette, preview, model selection and theme |
 | `tests/` | Offline checks and optional real-model integration test |
-| `benchmarks/` | Timing harness and raw baseline results |
+| `benchmarks/` | Timings, rewrite checks and raw results |
 | `scripts/` | Developer setup, Windows builds and package checks |
 | `docs/` | Measurements and known limitations |
 
 ## Current limitations
 
 If the clipboard is busy or contains formats GhostWrite cannot preserve, GhostWrite asks Windows for the focused text selection without sending a copy shortcut. If the application does not expose a single selection, a manual text editor opens. It uses Ctrl+Insert for VS Code and Ctrl+C elsewhere. Applications that block simulated copy or use a separate clipboard owner may be incompatible. The small model can omit details, change intent or leave a draft unchanged.
+
+## Releases and licensing
+
+[Release notes](CHANGELOG.md) · [Recording and packaging](docs/release.md) · [Windows workflow](.github/workflows/windows.yml)
+
+GhostWrite's original source and artwork use the [MIT License](LICENSE). PyQt6, Qt, the packaged Windows application and model weights have [additional terms](THIRD_PARTY.md). Check those before redistributing a build or using the Quality research model.

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 314" role="img" aria-labelledby="title">
+  <title id="title">Median latency. Fast 167 and 359 ms. Balanced 317 and 782 ms.</title>
+  <rect width="960" height="314" rx="22" fill="#161a30"/>
+  <g font-family="Segoe UI,Arial,sans-serif" font-size="20" fill="#f1f5ff">
+    <text x="36" y="50" font-size="25" font-weight="600">Median time per edit</text>
+    <circle cx="533" cy="42" r="7" fill="#70dced"/><text x="550" y="49">First chunk</text>
+    <circle cx="722" cy="42" r="7" fill="#9988ff"/><text x="739" y="49">Full rewrite</text>
+    <text x="36" y="136">Fast</text><text x="36" y="242">Balanced</text>
+    <g fill="#70dced"><rect x="174" y="94" width="134" height="27" rx="7"/><rect x="174" y="200" width="254" height="27" rx="7"/></g>
+    <g fill="#9988ff"><rect x="174" y="133" width="287" height="27" rx="7"/><rect x="174" y="239" width="626" height="27" rx="7"/></g>
+    <text x="321" y="115">167 ms</text><text x="474" y="154">359 ms</text>
+    <text x="441" y="221">317 ms</text><text x="813" y="260">782 ms</text>
+  </g>
+</svg>
