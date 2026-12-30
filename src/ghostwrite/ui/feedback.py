@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout,
 )
 
+from ghostwrite.ui.icon_button import IconButton
 from ghostwrite.ui.theme import ThemeManager
 
 
@@ -32,9 +33,8 @@ class Feedback(QDialog):
         row.addWidget(logo)
         row.addWidget(QLabel("GhostWrite", objectName="brand"))
         row.addStretch()
-        close = QPushButton("×", objectName="close")
-        close.setAccessibleName("Close")
-        close.setAutoDefault(False)
+        close = IconButton("close", "Close")
+        close.setFixedSize(30, 30)
         close.clicked.connect(self.reject)
         row.addWidget(close)
         layout.addLayout(row)
@@ -64,7 +64,6 @@ class Feedback(QDialog):
             QPushButton {{ background: {t.ACCENT}; color: white; border: none;
                            border-radius: 9px; padding: 8px 16px; }}
             QPushButton:disabled {{ background: {t.ITEM_HOVER}; color: {t.HINT}; }}
-            #close {{ background: transparent; color: {t.SUBTEXT}; font-size: 20px; padding: 0 4px; }}
         """)
         screen = QGuiApplication.screenAt(QCursor.pos()) or self.screen()
         self.setScreen(screen)

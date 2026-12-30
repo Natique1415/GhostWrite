@@ -30,6 +30,7 @@ from PyQt6.QtGui import QShortcut, QKeySequence, QColor, QPainter, QPainterPath
 
 from ghostwrite.inference.review import review_hint
 from ghostwrite.integration.clipboard_manager import ClipboardError, ClipboardManager
+from ghostwrite.ui.icon_button import IconButton
 from ghostwrite.ui.theme import ThemeManager
 
 
@@ -91,12 +92,8 @@ class PreviewWindow(QWidget):
 
         self._model_label = QLabel(f"{self._model.label}  {self._model.parameters}" if self._model else "")
         hl.addWidget(self._model_label)
-        self._close_btn = QPushButton("✕")
-        self._close_btn.setObjectName("CloseBtn")
-        self._close_btn.setFixedSize(28, 28)
-        self._close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._close_btn.setFlat(True)
-        self._close_btn.setAccessibleName("Close preview")
+        self._close_btn = IconButton("close", "Close preview")
+        self._close_btn.setFixedSize(30, 30)
         self._close_btn.clicked.connect(self.close)
         hl.addWidget(self._close_btn)
 
@@ -278,13 +275,7 @@ class PreviewWindow(QWidget):
             }}
         """)
         self._header_div.setStyleSheet(f"background: {t.DIVIDER};")
-        self._close_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; border: none;
-                color: {t.SUBTEXT}; font-size: 13px; border-radius: 6px;
-            }}
-            QPushButton:hover {{ background: {'#2a2a2a' if t.mode == 'dark' else '#f0f0f0'}; color: {t.TEXT}; }}
-        """)
+        self._close_btn.update()
         self._prompt_label.setStyleSheet(
             f"color: {t.TEXT}; font-size: 16px; font-weight: 600; margin-right: 4px;"
         )

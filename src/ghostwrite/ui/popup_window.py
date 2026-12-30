@@ -16,6 +16,7 @@ from PyQt6.QtGui import (
 )
 
 from ghostwrite.core import preferences
+from ghostwrite.ui.icon_button import IconButton
 from ghostwrite.ui.theme import ThemeManager
 from ghostwrite.inference.prompt_builder import VISIBLE_COMMANDS
 
@@ -101,23 +102,20 @@ class PopupWindow(QWidget):
 
         self._settings_btn = QPushButton(f"{self._model.label}  {self._model.parameters}" if self._model else "Model")
         self._settings_btn.setObjectName("ThemeBtn")
-        self._settings_btn.setFixedSize(116, 48)
+        self._settings_btn.setFixedSize(116, 32)
         self._settings_btn.setToolTip("Choose another model")
         self._settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._settings_btn.setFlat(True)
         self._settings_btn.clicked.connect(self.model_requested.emit)
         tl.addWidget(self._settings_btn)
 
-        self._preferences_btn = QPushButton()
-        self._preferences_btn.setObjectName("ThemeBtn")
-        self._preferences_btn.setFixedSize(44, 48)
-        self._preferences_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._preferences_btn.setFlat(True)
+        tl.addSpacing(4)
+        self._preferences_btn = IconButton("sliders", "Preferences")
         self._preferences_btn.clicked.connect(self.preferences_requested.emit)
-        self._preferences_btn.setAccessibleName("Preferences")
         self._preferences_btn.setToolTip("Preferences (Ctrl+,)")
         QShortcut(QKeySequence("Ctrl+,"), self, activated=self._preferences_btn.click)
         tl.addWidget(self._preferences_btn)
+        tl.addSpacing(10)
 
         root.addWidget(top_row)
 
@@ -232,13 +230,9 @@ class PopupWindow(QWidget):
         icon_hover  = "#ffffff" if t.mode == "dark" else t.TEXT
         self._settings_btn.setStyleSheet(f"""
             QPushButton {{ background: transparent; border: none; color: {icon_color}; font-size: 13px; font-weight: 600; }}
-            QPushButton:hover, QPushButton:focus {{ color: {icon_hover}; background: {t.ITEM_SEL}; border-radius: 7px; }}
+            QPushButton:hover, QPushButton:focus {{ color: {icon_hover}; background: {t.ITEM_HOVER}; border-radius: 9px; }}
         """)
-        self._preferences_btn.setText("⚙")
-        self._preferences_btn.setStyleSheet(f"""
-            QPushButton {{ background: transparent; border: none; color: {icon_color}; font-size: 16px; }}
-            QPushButton:hover, QPushButton:focus {{ color: {icon_hover}; background: {t.ITEM_SEL}; border-radius: 7px; }}
-        """)
+        self._preferences_btn.update()
 
         self._divider.setStyleSheet(f"background: {t.DIVIDER};")
 

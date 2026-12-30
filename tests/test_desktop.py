@@ -169,6 +169,28 @@ class DesktopTests(unittest.TestCase):
             QTest.qWait(150)
             copy.assert_called_once_with("draft")
 
+    def test_vector_controls_are_labelled_and_clickable(self):
+        from ghostwrite.ui.icon_button import IconButton
+
+        popup = PopupWindow("Selected")
+        requested = Mock()
+        popup.preferences_requested.connect(requested)
+        preview = PreviewWindow("Selected", "Draft", "/fix")
+        for window, button, label in (
+            (popup, popup._preferences_btn, "Preferences"),
+            (preview, preview._close_btn, "Close preview"),
+        ):
+            window.show()
+            self.assertIsInstance(button, IconButton)
+            self.assertEqual(button.text(), "")
+            self.assertEqual(button.accessibleName(), label)
+            for light in (False, True):
+                ThemeManager.set_light(light)
+                self.assertFalse(button.grab().isNull())
+            QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+        requested.assert_called_once()
+        self.assertFalse(preview.isVisible())
+
     def test_preferences_shortcut_and_monitor(self):
         popup = PopupWindow("A short paragraph.")
         called = Mock()
