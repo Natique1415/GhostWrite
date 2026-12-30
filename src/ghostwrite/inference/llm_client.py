@@ -6,7 +6,7 @@ from threading import Event
 
 from PyQt6.QtCore import QObject, Qt, pyqtSignal, pyqtSlot
 
-from ghostwrite.inference.llm_service import llm_service
+from ghostwrite.inference.llm_service import RewriteLimitError, llm_service
 
 
 class LLMClient(QObject):
@@ -46,6 +46,9 @@ class LLMClient(QObject):
             result = "".join(parts).strip()
             if not stop.is_set():
                 self._complete.emit(stop, result or "No text generated. Please retry.", bool(result))
+        except RewriteLimitError as exc:
+            if not stop.is_set():
+                self._complete.emit(stop, str(exc), False)
         except Exception as exc:
             if not stop.is_set():
                 logging.getLogger(__name__).warning("generation_failed error=%s", type(exc).__name__)

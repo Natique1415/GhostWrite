@@ -1,0 +1,183 @@
+{
+  "model": "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+  "repeats": 1,
+  "count": 20,
+  "facts_pass": 16,
+  "edit_pass": 19,
+  "both_pass": 15,
+  "load_ms": 984.1,
+  "warmup_ms": 808.0,
+  "first_ms": 341.8,
+  "total_ms": 831.1,
+  "peak_mib": 1746.1,
+  "runs": [
+    {
+      "case": 1,
+      "output": "She doesn't know where the keys are.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 285.2,
+      "total_ms": 606.9
+    },
+    {
+      "case": 2,
+      "output": "Please confirm receipt of the revised quote by 3 pm on Thursday.",
+      "missing": [
+        "Sam"
+      ],
+      "edit": true,
+      "first_ms": 408.5,
+      "total_ms": 1152.1
+    },
+    {
+      "case": 3,
+      "output": "Meeting on Friday at 10 am.",
+      "missing": [
+        "our"
+      ],
+      "edit": true,
+      "first_ms": 788.7,
+      "total_ms": 1205.5
+    },
+    {
+      "case": 4,
+      "output": "Can Maya send the invoice before noon?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 369.6,
+      "total_ms": 704.1
+    },
+    {
+      "case": 5,
+      "output": "Please upload the draft of your work to Atlas by Monday.",
+      "missing": [
+        "Priya"
+      ],
+      "edit": true,
+      "first_ms": 398.2,
+      "total_ms": 826.4
+    },
+    {
+      "case": 6,
+      "output": "Reminder: Nina mustn't share the link before April 9.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 329.2,
+      "total_ms": 825.1
+    },
+    {
+      "case": 7,
+      "output": "The 12 boxes cost $48 each.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 332.8,
+      "total_ms": 751.1
+    },
+    {
+      "case": 8,
+      "output": "On Tuesday, send Omar the PDF when you have a chance.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 365.0,
+      "total_ms": 804.3
+    },
+    {
+      "case": 9,
+      "output": "Leo, we need those slides by 4 pm. Let's make it happen!",
+      "missing": [],
+      "edit": false,
+      "first_ms": 325.0,
+      "total_ms": 886.8
+    },
+    {
+      "case": 10,
+      "output": "I did not approve PO-718 for $240.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 349.3,
+      "total_ms": 838.8
+    },
+    {
+      "case": 11,
+      "output": "Berlin tour starts at 9:30 due to rain.",
+      "missing": [
+        "9:00"
+      ],
+      "edit": true,
+      "first_ms": 381.7,
+      "total_ms": 835.9
+    },
+    {
+      "case": 12,
+      "output": "Please do not cancel the 2 pm call with Jo.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 302.1,
+      "total_ms": 729.7
+    },
+    {
+      "case": 13,
+      "output": "- Ava: Design\n- Ben: Testing\n- Kim: Release",
+      "missing": [],
+      "edit": true,
+      "first_ms": 289.8,
+      "total_ms": 904.8
+    },
+    {
+      "case": 14,
+      "output": "1. Open Delta.\n2. Select Export.\n3. Save the CSV.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 326.7,
+      "total_ms": 882.6
+    },
+    {
+      "case": 15,
+      "output": "\"June Budget Lisbon Review by Friday\"",
+      "missing": [],
+      "edit": true,
+      "first_ms": 315.4,
+      "total_ms": 606.4
+    },
+    {
+      "case": 16,
+      "output": "Did Ana receive the email from ops@example.org?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 334.3,
+      "total_ms": 685.6
+    },
+    {
+      "case": 17,
+      "output": "Update: Build v2.4 passed 18 out of 20 tests.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 477.6,
+      "total_ms": 1420.1
+    },
+    {
+      "case": 18,
+      "output": "Could you please send Noor the report by Wednesday?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 234.1,
+      "total_ms": 693.8
+    },
+    {
+      "case": 19,
+      "output": "José and Zoë were in Zürich on May 8.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 359.4,
+      "total_ms": 991.0
+    },
+    {
+      "case": 20,
+      "output": "We plan to open the Oslo office in July.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 416.8,
+      "total_ms": 844.9
+    }
+  ]
+}

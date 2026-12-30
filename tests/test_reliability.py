@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 from ghostwrite import app
 from ghostwrite.core import settings
 from ghostwrite.inference.llm_client import LLMClient
-from ghostwrite.inference.llm_service import LLMService
+from ghostwrite.inference.llm_service import LLMService, RewriteLimitError
 from ghostwrite.integration.clipboard_manager import ClipboardError
 from ghostwrite.models import model_manager
 from ghostwrite.ui.preview_window import PreviewWindow
@@ -264,6 +264,44 @@ class ReliabilityTests(unittest.TestCase):
         preview.close()
         self.assertFalse(controller._generating)
         self.assertIsNone(controller._llm._current)
+
+    def test_incomplete_retry_restores_last_draft_and_explains_limit(self):
+        controller = self.controller()
+        controller._ready = True
+
+        def stream(*args, **kwargs):
+            yield "partial"
+            raise RewriteLimitError("The rewrite was cut off.")
+
+        with patch.object(app.llm_service, "stream", side_effect=stream):
+            controller._on_hotkey("original")
+            controller._popup.submitted.emit("original", "/fix")
+            wait_until(lambda: not controller._generating)
+            preview = controller._preview
+            self.assertFalse(preview._done_btn.isEnabled())
+            preview.update_result("my last draft")
+            preview._retry_input.setText("/longer")
+            preview._on_retry_send()
+            wait_until(lambda: not controller._generating)
+            self.assertEqual(preview._result_box.toPlainText(), "my last draft")
+            self.assertIn("cut off", preview._status.text())
+            self.assertTrue(preview._done_btn.isEnabled())
+
+    def test_review_warning_is_advisory_and_cleared_on_retry(self):
+        preview = PreviewWindow("Meet Friday", "", "/formal")
+        preview.show()
+        preview.show_loading()
+        preview.append_token("Meet Monday")
+        preview.finish_generation("Meet Monday")
+        self.assertTrue(preview._status.isVisible())
+        self.assertIn("dates", preview._status.text())
+        self.assertTrue(preview._done_btn.isEnabled())
+        self.assertFalse(preview._result_box.isReadOnly())
+        preview.show_loading()
+        preview.append_token("Meet Friday")
+        preview.finish_generation("Meet Friday")
+        self.assertFalse(preview._status.isVisible())
+        preview.close()
 
     def test_copy_failure_keeps_result_available(self):
         preview = PreviewWindow("a", "edited", "/fix")

@@ -1,0 +1,175 @@
+{
+  "model": "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+  "repeats": 1,
+  "count": 20,
+  "facts_pass": 20,
+  "edit_pass": 18,
+  "both_pass": 18,
+  "load_ms": 1046.0,
+  "warmup_ms": 360.0,
+  "first_ms": 317.2,
+  "total_ms": 782.2,
+  "peak_mib": 1738.1,
+  "runs": [
+    {
+      "case": 1,
+      "output": "She doesn't know where the keys are.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 183.3,
+      "total_ms": 462.2
+    },
+    {
+      "case": 2,
+      "output": "Hello Sam,\n\nCould you please send the revised quote by 3 PM on Thursday?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 342.3,
+      "total_ms": 903.3
+    },
+    {
+      "case": 3,
+      "output": "I am writing to inform you of our Friday 10 am meeting.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 318.6,
+      "total_ms": 829.3
+    },
+    {
+      "case": 4,
+      "output": "Can Maya send the invoice before noon?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 224.4,
+      "total_ms": 500.9
+    },
+    {
+      "case": 5,
+      "output": "Hello Priya,\n\nPlease upload the draft to Atlas by Monday.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 348.0,
+      "total_ms": 783.2
+    },
+    {
+      "case": 6,
+      "output": "Reminder: Nina must not share the link before April 9.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 317.1,
+      "total_ms": 741.3
+    },
+    {
+      "case": 7,
+      "output": "The 12 boxes cost $48 each.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 307.9,
+      "total_ms": 684.3
+    },
+    {
+      "case": 8,
+      "output": "On Tuesday, send the PDF to Omar when you have a chance.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 317.3,
+      "total_ms": 792.2
+    },
+    {
+      "case": 9,
+      "output": "Could you please send Leo the slides by 4 pm?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 240.3,
+      "total_ms": 675.1
+    },
+    {
+      "case": 10,
+      "output": "I didn't approve PO-718 for $240.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 348.0,
+      "total_ms": 896.8
+    },
+    {
+      "case": 11,
+      "output": "Due to rain, the Berlin tour starts at 9:30 instead of 9:00.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 370.8,
+      "total_ms": 1323.3
+    },
+    {
+      "case": 12,
+      "output": "Hello, please do not cancel the 2 pm call with Jo.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 414.6,
+      "total_ms": 866.6
+    },
+    {
+      "case": 13,
+      "output": "- Ava owns design.\n- Ben owns testing.\n- Kim owns release.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 258.5,
+      "total_ms": 746.3
+    },
+    {
+      "case": 14,
+      "output": "1. Open Delta.\n2. Select Export.\n3. Save the CSV.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 240.7,
+      "total_ms": 794.3
+    },
+    {
+      "case": 15,
+      "output": "Review June budget for Lisbon by Friday.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 309.9,
+      "total_ms": 583.6
+    },
+    {
+      "case": 16,
+      "output": "Did Ana receive the email from ops@example.org?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 293.5,
+      "total_ms": 635.9
+    },
+    {
+      "case": 17,
+      "output": "I wanted to give you an update: build v2.4 passed 18 out of 20 tests.",
+      "missing": [],
+      "edit": false,
+      "first_ms": 358.2,
+      "total_ms": 1140.3
+    },
+    {
+      "case": 18,
+      "output": "Could you please send Noor the report by Wednesday?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 184.4,
+      "total_ms": 559.0
+    },
+    {
+      "case": 19,
+      "output": "José and Zoë were in Zürich on May 8.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 321.2,
+      "total_ms": 809.9
+    },
+    {
+      "case": 20,
+      "output": "We are planning to open the Oslo office in July.",
+      "missing": [],
+      "edit": false,
+      "first_ms": 406.2,
+      "total_ms": 781.1
+    }
+  ]
+}

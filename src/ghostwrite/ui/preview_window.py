@@ -24,6 +24,7 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QColor, QPainter, QPainterPath
 
+from ghostwrite.inference.review import review_hint
 from ghostwrite.integration.clipboard_manager import ClipboardError, ClipboardManager
 from ghostwrite.ui.theme import ThemeManager
 
@@ -323,6 +324,14 @@ class PreviewWindow(QWidget):
         self._status.hide()
         self._done_btn.setEnabled(True)
         self._retry_btn.setEnabled(True)
+
+    def finish_generation(self, result):
+        self.hide_loading()
+        hint = review_hint(self._original, result)
+        if hint:
+            self._status.setText(hint)
+            self._status.show()
+            self.adjustSize()
 
     def show_failure(self, message):
         self.update_result(self._result)

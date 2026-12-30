@@ -1,0 +1,99 @@
+{
+  "model": "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+  "repeats": 1,
+  "count": 10,
+  "facts_pass": 8,
+  "edit_pass": 8,
+  "both_pass": 6,
+  "load_ms": 269.5,
+  "warmup_ms": 509.9,
+  "first_ms": 170.2,
+  "total_ms": 431.8,
+  "peak_mib": 560.7,
+  "runs": [
+    {
+      "case": 1,
+      "output": "Dear Mei,\n\nCould you please confirm the status of order #872 before noon?\n\nBest regards,\n[Your Name]",
+      "missing": [],
+      "edit": false,
+      "first_ms": 162.6,
+      "total_ms": 532.8
+    },
+    {
+      "case": 2,
+      "output": "Where are the two tickets for Cairo?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 171.8,
+      "total_ms": 289.6
+    },
+    {
+      "case": 3,
+      "output": "For your information, our warehouse will be closed until August 12.",
+      "missing": [],
+      "edit": false,
+      "first_ms": 168.6,
+      "total_ms": 385.5
+    },
+    {
+      "case": 4,
+      "output": "The key, which is blue, is in drawer 7 of room B.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 168.0,
+      "total_ms": 401.3
+    },
+    {
+      "case": 5,
+      "output": "Ravi has not paid €75 for the monitor.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 175.4,
+      "total_ms": 525.8
+    },
+    {
+      "case": 6,
+      "output": "Hey Diego, let's make sure to bring your ID tomorrow.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 321.9,
+      "total_ms": 602.4
+    },
+    {
+      "case": 7,
+      "output": "We're informing you that Route 16 now connects Kent to Dover.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 270.8,
+      "total_ms": 526.4
+    },
+    {
+      "case": 8,
+      "output": "Please send me the Q3 notes when you have free time.",
+      "missing": [
+        "Lin"
+      ],
+      "edit": true,
+      "first_ms": 229.9,
+      "total_ms": 462.2
+    },
+    {
+      "case": 9,
+      "output": "- Tea costs $3\n- Coffee costs $5",
+      "missing": [],
+      "edit": true,
+      "first_ms": 130.2,
+      "total_ms": 289.4
+    },
+    {
+      "case": 10,
+      "output": "On which day will Zara attend the Paris summit?",
+      "missing": [
+        "Sunday"
+      ],
+      "edit": true,
+      "first_ms": 121.8,
+      "total_ms": 283.0
+    }
+  ]
+}

@@ -31,7 +31,13 @@ The default tests use offscreen Qt, temporary settings and no downloads. They sk
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-For the cached Fast model integration test and timing harness, see the [Phase 0 baseline](docs/phase-0.md). The [Phase 1 report](docs/phase-1.md) covers reliability tests and Windows selection checks. The [Phase 2 report](docs/phase-2.md) covers model setup, clipboard compatibility and packaging.
+See the [Phase 0 baseline](docs/phase-0.md), [Windows reliability checks](docs/phase-1.md), [model setup and packaging checks](docs/phase-2.md) and [Phase 3 inference results](docs/phase-3.md). The latest comparison measures short edits on Fast and Balanced and includes a separate set of ten Fast examples.
+
+## Review a rewrite
+
+The 2,048-token window includes the selection, instruction, chat template, prior draft and generated text. If the input is too long, shorten the selection or draft. If generation runs out of room, GhostWrite restores the previous draft and suggests a shorter edit.
+
+The preview flags some changes to numbers, dates, times and negation. It also looks for missing capitalized words and new template placeholders. These checks run locally and can miss changes in meaning. Review the text before copying it.
 
 ## Recovery and cancellation
 
@@ -56,4 +62,4 @@ For the cached Fast model integration test and timing harness, see the [Phase 0 
 
 ## Current limitations
 
-GhostWrite skips selection capture if it cannot safely back up a clipboard format. It uses Ctrl+Insert for VS Code and Ctrl+C elsewhere. Applications that block simulated copy or use a separate clipboard owner may be incompatible. Selections beyond 3,000 characters are silently shortened. Review names, dates and meaning before copying a rewrite.
+GhostWrite skips selection capture if it cannot safely back up a clipboard format. It uses Ctrl+Insert for VS Code and Ctrl+C elsewhere. Applications that block simulated copy or use a separate clipboard owner may be incompatible. The small model can omit details, change intent or leave a draft unchanged.

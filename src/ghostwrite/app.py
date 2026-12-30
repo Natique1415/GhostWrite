@@ -403,7 +403,7 @@ class GhostWrite(QObject):
 
     def _on_result_ready(self, full_text):
         if self._preview and self._preview.isVisible():
-            self._preview.hide_loading()
+            self._preview.finish_generation(full_text)
         self._generating = False
         self._refresh_status()
 

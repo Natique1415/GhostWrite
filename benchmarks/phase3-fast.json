@@ -1,0 +1,501 @@
+{
+  "model": "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+  "repeats": 3,
+  "count": 60,
+  "facts_pass": 57,
+  "edit_pass": 57,
+  "both_pass": 54,
+  "load_ms": 269.1,
+  "warmup_ms": 253.3,
+  "first_ms": 167.2,
+  "total_ms": 358.6,
+  "peak_mib": 643.7,
+  "runs": [
+    {
+      "case": 1,
+      "output": "She doesn't know where the keys are.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 139.0,
+      "total_ms": 271.5
+    },
+    {
+      "case": 2,
+      "output": "Hello Sam, please send the revised quote by 3 pm on Thursday.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 228.8,
+      "total_ms": 485.7
+    },
+    {
+      "case": 3,
+      "output": "Our meeting will be on Friday at 10 am.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 188.4,
+      "total_ms": 358.5
+    },
+    {
+      "case": 4,
+      "output": "Can Maya send the invoice before noon?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 129.9,
+      "total_ms": 236.6
+    },
+    {
+      "case": 5,
+      "output": "Hello Priya, please upload the draft to Atlas by Monday.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 178.8,
+      "total_ms": 365.5
+    },
+    {
+      "case": 6,
+      "output": "Nina must not share the link before April 9.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 161.9,
+      "total_ms": 320.1
+    },
+    {
+      "case": 7,
+      "output": "The 12 boxes cost $48 each.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 151.9,
+      "total_ms": 304.3
+    },
+    {
+      "case": 8,
+      "output": "On Tuesday, please send the PDF to Omar.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 143.9,
+      "total_ms": 299.7
+    },
+    {
+      "case": 9,
+      "output": "Could you please send Leo the slides by 4 pm?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 187.3,
+      "total_ms": 535.5
+    },
+    {
+      "case": 10,
+      "output": "I did not approve PO-718 for $240.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 287.7,
+      "total_ms": 606.4
+    },
+    {
+      "case": 11,
+      "output": "The Berlin tour starts at 9:30 instead of 9:00 due to rain.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 229.0,
+      "total_ms": 532.2
+    },
+    {
+      "case": 12,
+      "output": "Hello, don't cancel the 2 pm call with Jo.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 191.2,
+      "total_ms": 391.3
+    },
+    {
+      "case": 13,
+      "output": "- Ava owns design\n- Ben owns testing\n- Kim owns release",
+      "missing": [],
+      "edit": true,
+      "first_ms": 135.6,
+      "total_ms": 346.0
+    },
+    {
+      "case": 14,
+      "output": "1. Open Delta.\n2. Select Export.\n3. Save the CSV.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 149.9,
+      "total_ms": 376.3
+    },
+    {
+      "case": 15,
+      "output": "June budget review due by Friday.",
+      "missing": [
+        "Lisbon"
+      ],
+      "edit": true,
+      "first_ms": 171.5,
+      "total_ms": 271.5
+    },
+    {
+      "case": 16,
+      "output": "Did Ana receive the email from ops@example.org?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 143.9,
+      "total_ms": 280.0
+    },
+    {
+      "case": 17,
+      "output": "I've updated the version to v2.4, passing 18 out of 20 tests.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 176.9,
+      "total_ms": 478.6
+    },
+    {
+      "case": 18,
+      "output": "Is it necessary to send Noor the report by Wednesday?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 93.8,
+      "total_ms": 256.6
+    },
+    {
+      "case": 19,
+      "output": "José and Zoë were in Zürich on May 8.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 209.1,
+      "total_ms": 413.9
+    },
+    {
+      "case": 20,
+      "output": "We are planning to open the Oslo office in July.",
+      "missing": [],
+      "edit": false,
+      "first_ms": 204.9,
+      "total_ms": 355.1
+    },
+    {
+      "case": 1,
+      "output": "She doesn't know where the keys are.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 135.6,
+      "total_ms": 263.3
+    },
+    {
+      "case": 2,
+      "output": "Hello Sam, please send the revised quote by 3 pm on Thursday.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 206.2,
+      "total_ms": 417.6
+    },
+    {
+      "case": 3,
+      "output": "Our meeting will be on Friday at 10 am.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 177.3,
+      "total_ms": 347.4
+    },
+    {
+      "case": 4,
+      "output": "Can Maya send the invoice before noon?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 131.3,
+      "total_ms": 244.0
+    },
+    {
+      "case": 5,
+      "output": "Hello Priya, please upload the draft to Atlas by Monday.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 198.0,
+      "total_ms": 381.3
+    },
+    {
+      "case": 6,
+      "output": "Nina must not share the link before April 9.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 188.1,
+      "total_ms": 353.9
+    },
+    {
+      "case": 7,
+      "output": "The 12 boxes cost $48 each.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 143.2,
+      "total_ms": 293.2
+    },
+    {
+      "case": 8,
+      "output": "On Tuesday, please send the PDF to Omar.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 142.1,
+      "total_ms": 280.9
+    },
+    {
+      "case": 9,
+      "output": "Could you please send Leo the slides by 4 pm?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 124.3,
+      "total_ms": 288.7
+    },
+    {
+      "case": 10,
+      "output": "I did not approve PO-718 for $240.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 153.0,
+      "total_ms": 375.2
+    },
+    {
+      "case": 11,
+      "output": "The Berlin tour starts at 9:30 instead of 9:00 due to rain.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 206.9,
+      "total_ms": 502.3
+    },
+    {
+      "case": 12,
+      "output": "Hello, don't cancel the 2 pm call with Jo.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 195.3,
+      "total_ms": 378.2
+    },
+    {
+      "case": 13,
+      "output": "- Ava owns design\n- Ben owns testing\n- Kim owns release",
+      "missing": [],
+      "edit": true,
+      "first_ms": 123.6,
+      "total_ms": 314.2
+    },
+    {
+      "case": 14,
+      "output": "1. Open Delta.\n2. Select Export.\n3. Save the CSV.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 154.8,
+      "total_ms": 372.4
+    },
+    {
+      "case": 15,
+      "output": "June budget review due by Friday.",
+      "missing": [
+        "Lisbon"
+      ],
+      "edit": true,
+      "first_ms": 151.1,
+      "total_ms": 250.0
+    },
+    {
+      "case": 16,
+      "output": "Did Ana receive the email from ops@example.org?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 143.5,
+      "total_ms": 284.6
+    },
+    {
+      "case": 17,
+      "output": "I've updated the version to v2.4, passing 18 out of 20 tests.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 187.2,
+      "total_ms": 509.4
+    },
+    {
+      "case": 18,
+      "output": "Is it necessary to send Noor the report by Wednesday?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 101.4,
+      "total_ms": 273.1
+    },
+    {
+      "case": 19,
+      "output": "José and Zoë were in Zürich on May 8.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 162.9,
+      "total_ms": 382.9
+    },
+    {
+      "case": 20,
+      "output": "We are planning to open the Oslo office in July.",
+      "missing": [],
+      "edit": false,
+      "first_ms": 217.7,
+      "total_ms": 372.7
+    },
+    {
+      "case": 1,
+      "output": "She doesn't know where the keys are.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 133.4,
+      "total_ms": 260.8
+    },
+    {
+      "case": 2,
+      "output": "Hello Sam, please send the revised quote by 3 pm on Thursday.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 200.4,
+      "total_ms": 403.2
+    },
+    {
+      "case": 3,
+      "output": "Our meeting will be on Friday at 10 am.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 173.9,
+      "total_ms": 335.3
+    },
+    {
+      "case": 4,
+      "output": "Can Maya send the invoice before noon?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 126.5,
+      "total_ms": 235.3
+    },
+    {
+      "case": 5,
+      "output": "Hello Priya, please upload the draft to Atlas by Monday.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 188.3,
+      "total_ms": 365.1
+    },
+    {
+      "case": 6,
+      "output": "Nina must not share the link before April 9.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 156.2,
+      "total_ms": 318.0
+    },
+    {
+      "case": 7,
+      "output": "The 12 boxes cost $48 each.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 145.7,
+      "total_ms": 294.0
+    },
+    {
+      "case": 8,
+      "output": "On Tuesday, please send the PDF to Omar.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 153.6,
+      "total_ms": 297.8
+    },
+    {
+      "case": 9,
+      "output": "Could you please send Leo the slides by 4 pm?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 135.3,
+      "total_ms": 307.1
+    },
+    {
+      "case": 10,
+      "output": "I did not approve PO-718 for $240.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 159.8,
+      "total_ms": 380.1
+    },
+    {
+      "case": 11,
+      "output": "The Berlin tour starts at 9:30 instead of 9:00 due to rain.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 198.6,
+      "total_ms": 496.2
+    },
+    {
+      "case": 12,
+      "output": "Hello, don't cancel the 2 pm call with Jo.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 215.9,
+      "total_ms": 395.1
+    },
+    {
+      "case": 13,
+      "output": "- Ava owns design\n- Ben owns testing\n- Kim owns release",
+      "missing": [],
+      "edit": true,
+      "first_ms": 138.3,
+      "total_ms": 358.7
+    },
+    {
+      "case": 14,
+      "output": "1. Open Delta.\n2. Select Export.\n3. Save the CSV.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 200.7,
+      "total_ms": 486.0
+    },
+    {
+      "case": 15,
+      "output": "June budget review due by Friday.",
+      "missing": [
+        "Lisbon"
+      ],
+      "edit": true,
+      "first_ms": 241.1,
+      "total_ms": 369.3
+    },
+    {
+      "case": 16,
+      "output": "Did Ana receive the email from ops@example.org?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 223.3,
+      "total_ms": 386.7
+    },
+    {
+      "case": 17,
+      "output": "I've updated the version to v2.4, passing 18 out of 20 tests.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 232.9,
+      "total_ms": 581.8
+    },
+    {
+      "case": 18,
+      "output": "Is it necessary to send Noor the report by Wednesday?",
+      "missing": [],
+      "edit": true,
+      "first_ms": 110.6,
+      "total_ms": 292.9
+    },
+    {
+      "case": 19,
+      "output": "José and Zoë were in Zürich on May 8.",
+      "missing": [],
+      "edit": true,
+      "first_ms": 236.8,
+      "total_ms": 545.2
+    },
+    {
+      "case": 20,
+      "output": "We are planning to open the Oslo office in July.",
+      "missing": [],
+      "edit": false,
+      "first_ms": 378.6,
+      "total_ms": 602.0
+    }
+  ]
+}
