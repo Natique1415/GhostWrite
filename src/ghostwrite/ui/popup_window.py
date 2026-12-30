@@ -17,7 +17,6 @@ from PyQt6.QtGui import (
 
 from ghostwrite.ui.theme import ThemeManager
 from ghostwrite.inference.prompt_builder import VISIBLE_COMMANDS
-from ghostwrite.ui.model_selector import ModelSelectorWindow
 
 
 
@@ -42,6 +41,7 @@ class _AccentDelegate(QStyledItemDelegate):
 
 class PopupWindow(QWidget):
     submitted = pyqtSignal(str, str)
+    model_requested = pyqtSignal()
 
     def __init__(self, selected_text: str, parent=None):
         super().__init__(parent)
@@ -93,7 +93,7 @@ class PopupWindow(QWidget):
         self._settings_btn.setFixedSize(40, 48)
         self._settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._settings_btn.setFlat(True)
-        self._settings_btn.clicked.connect(self._open_model_selector)
+        self._settings_btn.clicked.connect(self.model_requested.emit)
         tl.addWidget(self._settings_btn)
 
         self._theme_btn = QPushButton()
@@ -355,13 +355,6 @@ class PopupWindow(QWidget):
         self._fade_out.finished.connect(callback)
         self._slide_out.start()
         self._fade_out.start()
-
-    def _open_model_selector(self):
-        if hasattr(self, "_selector") and self._selector and self._selector.isVisible():
-            self._selector.close()
-            return
-        self._selector = ModelSelectorWindow()
-        self._selector.show()
 
     def _center_top(self):
         screen = QScreen.availableGeometry(self.screen())

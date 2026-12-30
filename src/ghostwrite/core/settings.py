@@ -1,56 +1,60 @@
-"""
-settings.py — persistent settings via %APPDATA%/GhostWrite/settings.json
-"""
+"""Per-user settings with atomic writes and conservative defaults."""
 
 import json
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from ghostwrite.models.model_registry import MODELS
 
 
-SETTINGS_PATH = Path(__file__).parent if not hasattr(__import__('sys'), '_MEIPASS') else Path(__import__('sys')._MEIPASS)
+DEFAULTS = {"model_tier": "fast"}
 
 
 def _settings_file() -> Path:
-    import os, sys
-    base = Path(os.environ.get("APPDATA", Path.home())) / "GhostWrite"
-    base.mkdir(parents=True, exist_ok=True)
-    return base / "settings.json"
+    return Path(os.environ.get("APPDATA", Path.home())) / "GhostWrite" / "settings.json"
 
 
-DEFAULTS = {
-    "model_tier": "fast",   # fast | balanced | quality
-}
+def is_configured() -> bool:
+    return _settings_file().is_file()
 
 
 def load() -> dict:
-    f = _settings_file()
-    if not f.exists():
-        return dict(DEFAULTS)
     try:
-        with open(f) as fp:
-            data = json.load(fp)
-        # fill in any missing keys with defaults
-        for k, v in DEFAULTS.items():
-            data.setdefault(k, v)
-        if data["model_tier"] not in ("fast", "balanced", "quality"):
-            data["model_tier"] = DEFAULTS["model_tier"]
-        return data
-    except Exception:
-        return dict(DEFAULTS)
+        data = json.loads(_settings_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return DEFAULTS.copy()
+    if not isinstance(data, dict):
+        return DEFAULTS.copy()
+    for key in ("model_tier", "pending_tier"):
+        if not isinstance(data.get(key), str) or data[key] not in MODELS:
+            data.pop(key, None)
+    return DEFAULTS | data
 
 
 def save(settings: dict) -> None:
+    path = _settings_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False)
     try:
-        with open(_settings_file(), "w") as fp:
-            json.dump(settings, fp, indent=2)
-    except Exception:
-        pass
+        with temp:
+            json.dump(settings, temp, indent=2)
+        Path(temp.name).replace(path)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
 
 
 def get(key: str):
-    return load().get(key, DEFAULTS.get(key))
+    return load().get(key)
 
 
 def set(key: str, value) -> None:
-    s = load()
-    s[key] = value
-    save(s)
+    save({**load(), key: value})
+
+
+def activate(tier: str) -> None:
+    """Commit a successful warm-up, or clear a pending switch."""
+    data = load()
+    data.pop("pending_tier", None)
+    data["model_tier"] = tier
+    save(data)

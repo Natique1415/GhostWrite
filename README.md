@@ -2,6 +2,14 @@
 
 A Windows tray app for editing selected text with Qwen2.5 and llama.cpp. Select text, press **Ctrl+Alt+G**, and type an instruction or choose a command such as `/fix`, `/formal` or `/shorter`. Review the streamed draft, edit or retry, then copy and paste it yourself.
 
+## Run on Windows
+
+Open [GhostWrite.exe](dist/GhostWrite.exe) on Windows x64. The executable is unsigned and runs as a standard user. The [SHA-256 file](dist/GhostWrite.exe.sha256) identifies this build.
+
+On a new installation, select a model and choose **Download**. Fast uses a 398 MB Qwen2.5-0.5B-Instruct Q4_K_M file. GhostWrite downloads the model from Hugging Face, checks the file size and SHA-256 digest, then warms up the model. When the tray status says **Ready**, select a sentence in your editor and press **Ctrl+Alt+G**. Cached models work offline without an API key.
+
+Use **Choose model…** in the tray to prepare another model. The current model stays available until you quit and reopen GhostWrite. If a download stops, choose **Retry** to resume where possible.
+
 ## Run from source
 
 Use Windows x64 with Python 3.13 and the Python launcher. From a PowerShell prompt in the project folder, run
@@ -13,8 +21,6 @@ Use Windows x64 with Python 3.13 and the Python launcher. From a PowerShell prom
 
 Setup creates a local virtual environment, installs the pinned Windows CPU wheels, installs the source package in editable mode and checks dependencies. For the manual steps, see [BUILD.md](BUILD.md). The original `python main.py` launcher still works in the prepared environment.
 
-The first launch downloads the selected model from Hugging Face if it is missing. Fast uses a 398 MB Qwen2.5-0.5B-Instruct Q4_K_M file. With a cached model, inference runs locally without an API key. Use the tray menu to change models for the next launch or quit the app.
-
 Settings live in `%APPDATA%\GhostWrite\settings.json`. Model files live under `%APPDATA%\GhostWrite\models\`. Neither belongs in Git.
 
 ## Check the installation
@@ -25,7 +31,7 @@ The default tests use offscreen Qt, temporary settings and no downloads. They sk
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-For the cached Fast model integration test and timing harness, see the [Phase 0 baseline](docs/phase-0.md). The [Phase 1 report](docs/phase-1.md) covers reliability tests and Windows selection checks.
+For the cached Fast model integration test and timing harness, see the [Phase 0 baseline](docs/phase-0.md). The [Phase 1 report](docs/phase-1.md) covers reliability tests and Windows selection checks. The [Phase 2 report](docs/phase-2.md) covers model setup, clipboard compatibility and packaging.
 
 ## Recovery and cancellation
 
@@ -45,9 +51,9 @@ For the cached Fast model integration test and timing harness, see the [Phase 0 
 | `src/ghostwrite/ui/` | Command palette, preview, model selection and theme |
 | `tests/` | Offline checks and optional real-model integration test |
 | `benchmarks/` | Timing harness and raw baseline results |
-| `scripts/` | Developer setup |
+| `scripts/` | Developer setup, Windows builds and package checks |
 | `docs/` | Measurements and known limitations |
 
 ## Current limitations
 
-GhostWrite skips selection capture if it cannot safely back up a clipboard format. It uses Ctrl+Insert for VS Code and Ctrl+C elsewhere. Applications that block simulated copy or use a separate clipboard owner may be incompatible. Selections beyond 3,000 characters are silently shortened. Interrupted model downloads still need stronger validation. Review names, dates and meaning before copying a rewrite.
+GhostWrite skips selection capture if it cannot safely back up a clipboard format. It uses Ctrl+Insert for VS Code and Ctrl+C elsewhere. Applications that block simulated copy or use a separate clipboard owner may be incompatible. Selections beyond 3,000 characters are silently shortened. Review names, dates and meaning before copying a rewrite.

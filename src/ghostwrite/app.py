@@ -20,8 +20,8 @@ from ghostwrite.integration.hotkey_listener import HotkeyListener
 from ghostwrite.ui.popup_window import PopupWindow
 from ghostwrite.ui.preview_window import PreviewWindow
 from ghostwrite.inference.llm_client import LLMClient
-from ghostwrite.models.model_manager import is_model_downloaded, download_model
-from ghostwrite.models.model_registry import MODELS
+from ghostwrite.models.model_manager import IntegrityError, is_model_downloaded, download_model
+from ghostwrite.models.model_registry import MODELS, is_downloaded
 from ghostwrite.ui.model_selector import ModelSelectorWindow
 from ghostwrite.inference.llm_service import llm_service
 from ghostwrite.core import settings as Settings
@@ -46,8 +46,12 @@ def _configure_logging():
 
 
 def ensure_single_instance():
-    mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "GhostWrite_SingleInstance")
-    if ctypes.windll.kernel32.GetLastError() == 183:
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateMutexW.restype = ctypes.c_void_p
+    mutex = kernel.CreateMutexW(None, False, "GhostWrite_SingleInstance")
+    if not mutex:
+        raise ctypes.WinError(ctypes.get_last_error())
+    if ctypes.get_last_error() == 183:
         ctypes.windll.user32.MessageBoxW(
             0,
             "GhostWrite is already running.\nCheck your system tray.",
@@ -81,8 +85,8 @@ def _load_icon() -> QIcon:
 
 class GhostWrite(QObject):
     _progress = pyqtSignal(str)
-    _startup_finished = pyqtSignal(str)
-    _download_finished = pyqtSignal(str, bool)
+    _transfer_progress = pyqtSignal(str, int)
+    _finished = pyqtSignal(str, str)
 
     def __init__(self, app: QApplication):
         super().__init__()
@@ -90,6 +94,12 @@ class GhostWrite(QObject):
         self._icon = _load_icon()
         self._stopping = threading.Event()
         self._background = ThreadPoolExecutor(max_workers=1, thread_name_prefix="setup")
+        self._cancel_job = threading.Event()
+        self._active = None
+        self._pending = Settings.get("pending_tier")
+        self._target = self._pending or Settings.get("model_tier")
+        self._working = False
+        self._percent = None
         self._loading = False
         self._ready = False
         self._generating = False
@@ -110,8 +120,8 @@ class GhostWrite(QObject):
         self._llm.error_occurred.connect(self._on_llm_error)
         queued = Qt.ConnectionType.QueuedConnection
         self._progress.connect(self._on_progress, queued)
-        self._startup_finished.connect(self._on_startup_finished, queued)
-        self._download_finished.connect(self._on_download_finished, queued)
+        self._transfer_progress.connect(self._on_progress, queued)
+        self._finished.connect(self._finish, queued)
         app.aboutToQuit.connect(self.shutdown)
 
     def _build_tray(self):
@@ -124,10 +134,9 @@ class GhostWrite(QObject):
         self._status_action.setEnabled(False)
         self._retry_action = menu.addAction("Retry startup")
         self._retry_action.setVisible(False)
-        self._retry_action.triggered.connect(self.start)
+        self._retry_action.triggered.connect(lambda: self._begin(self._target))
         menu.addSeparator()
-        tier = Settings.get("model_tier")
-        self._model_action = menu.addAction(f"Model: {MODELS[tier].label}")
+        self._model_action = menu.addAction(f"Model: {MODELS[self._target].label}")
         self._model_action.setEnabled(False)
         self._change_action = menu.addAction("Change Model…")
         self._change_action.triggered.connect(self._open_model_selector)
@@ -147,8 +156,12 @@ class GhostWrite(QObject):
             text = self._download_status or "Ready  •  Ctrl+Alt+G"
         self._status_action.setText(text)
         self._tray.setToolTip(f"GhostWrite — {text}")
-        self._change_action.setEnabled(not self._loading and not self._download_status)
-        self._retry_action.setEnabled(not self._loading and not self._download_status)
+        label = MODELS[self._active or self._target].label
+        if self._pending and self._active:
+            label += f"  •  {MODELS[self._pending].label} on restart"
+        self._model_action.setText(f"Model: {label}")
+        self._change_action.setText("View progress…" if self._working else "Choose model…")
+        self._retry_action.setEnabled(not self._working)
 
     def _notify_error(self, message):
         if not self._stopping.is_set():
@@ -158,6 +171,7 @@ class GhostWrite(QObject):
         if self._stopping.is_set():
             return
         self._stopping.set()
+        self._cancel_job.set()
         self._tray.hide()
         self._llm.cancel()
         self._hotkey.stop()
@@ -167,52 +181,139 @@ class GhostWrite(QObject):
         log.info("shutdown_complete")
 
     def start(self):
-        if self._loading or self._ready or self._stopping.is_set():
+        if self._working or self._ready or self._stopping.is_set():
             return
-        self._loading = True
+        if not Settings.is_configured() and not is_downloaded(self._target):
+            self._startup_status = "Choose a model to start"
+            self._refresh_status()
+            self._open_model_selector()
+            return
+        self._begin(self._target)
+
+    def _begin(self, tier):
+        if self._working or self._stopping.is_set():
+            return
+        self._target = tier
+        self._working = True
+        self._loading = not self._ready
+        self._cancel_job = threading.Event()
         self._retry_action.setVisible(False)
-        self._startup_status = "Starting…"
-        self._refresh_status()
-        try:
-            self._hotkey.start()
-        except Exception as exc:
-            log.warning("hotkey_failed error=%s", type(exc).__name__)
-            self._on_startup_finished("Could not register Ctrl+Alt+G. Retry from the tray.")
-            return
+        self._on_progress("Checking model…")
+        if self._loading:
+            try:
+                self._hotkey.start()
+            except Exception as exc:
+                log.warning("hotkey_failed error=%s", type(exc).__name__)
+                self._finish("", "Ctrl+Alt+G is unavailable. Free the shortcut and retry.")
+                return
         self._background.submit(self._bootstrap)
 
-    def _bootstrap(self):
-        try:
-            tier = Settings.get("model_tier")
-            if not is_model_downloaded(tier):
-                self._download(tier)
-            llm_service.load(status_cb=self._progress.emit, cancel=self._stopping, tier=tier)
-        except Exception as exc:
-            if not self._stopping.is_set():
-                log.warning("startup_failed error=%s", type(exc).__name__)
-                reason = "Download failed" if isinstance(exc, ConnectionError) else "Model setup failed"
-                self._startup_finished.emit(f"{reason}. Retry from the tray.")
-        else:
-            self._startup_finished.emit("")
+    def _prepare(self, tier, *, cached_only=False):
+        if not is_model_downloaded(tier, self._cancel_job):
+            if cached_only:
+                raise IntegrityError
+            self._download(tier)
+        if self._cancel_job.is_set():
+            raise InterruptedError
+        if self._loading:
+            llm_service.load(status_cb=self._progress.emit, cancel=self._cancel_job, tier=tier)
 
-    def _on_startup_finished(self, error):
+    def _bootstrap(self):
+        # Only one setup job is admitted until its queued completion is processed.
+        tier = self._target
+        try:
+            previous = Settings.get("model_tier")
+            if self._loading and tier == self._pending and tier != previous:
+                try:
+                    self._prepare(tier, cached_only=True)
+                except InterruptedError:
+                    raise
+                except Exception as exc:
+                    log.warning("switch_failed error=%s", type(exc).__name__)
+                    self._progress.emit("Restoring previous model…")
+                    tier = previous
+                    self._prepare(tier, cached_only=True)
+            else:
+                self._prepare(tier)
+        except Exception as exc:
+            if self._stopping.is_set():
+                return
+            log.warning("setup_failed error=%s", type(exc).__name__)
+            if self._cancel_job.is_set() or isinstance(exc, InterruptedError):
+                message = "Setup cancelled. Retry to resume."
+            elif isinstance(exc, IntegrityError):
+                message = "Model verification failed. Retry to download a fresh copy."
+            elif isinstance(exc, ConnectionError):
+                message = "Download failed. Check your connection and retry."
+            elif isinstance(exc, OSError) and exc.errno == 28:
+                message = "Not enough disk space. Free some space and retry."
+            else:
+                message = "Could not prepare the model. Try another model or retry."
+            self._finished.emit("", message)
+        else:
+            self._finished.emit(tier, "")
+
+    def _finish(self, tier, error):
         if self._stopping.is_set():
             return
-        self._loading = False
-        self._ready = not error
-        self._retry_action.setVisible(bool(error))
+        if self._cancel_job.is_set() and not error:
+            if self._loading:
+                llm_service.unload()
+            error = "Setup cancelled. Retry to resume."
+        self._working = self._loading = False
+        self._download_status = ""
+        self._percent = None
+        if not error:
+            try:
+                if not self._ready:
+                    if not Settings.is_configured() or self._pending or Settings.get("model_tier") != tier:
+                        Settings.activate(tier)
+                    self._active, self._pending = tier, None
+                    self._ready = True
+                    log.info("model_ready")
+                elif tier == self._active:
+                    Settings.activate(tier)
+                    self._pending = None
+                else:
+                    Settings.set("pending_tier", tier)
+                    self._pending = tier
+            except OSError as exc:
+                if not self._ready:
+                    llm_service.unload()
+                log.warning("settings_failed error=%s", type(exc).__name__)
+                error = "Cannot save settings. Check permissions and disk space, then retry."
+
+        self._retry_action.setVisible(bool(error) and not self._ready)
         if error:
             self._startup_status = error
-            self._notify_error(error)
+            message = error
+            if not self._ready and not self._selector:
+                self._open_model_selector()
+            if not self._cancel_job.is_set():
+                self._notify_error(error)
+        elif tier != self._target:
+            self._target = tier
+            message = f"Switch failed. Restored {MODELS[tier].label}."
+            self._notify_error(message)
+        elif self._pending:
+            message = f"Restart GhostWrite to use {MODELS[tier].label}."
+            self._tray.showMessage("GhostWrite", message)
         else:
-            log.info("model_ready")
+            message = "Select text in another app and press Ctrl+Alt+G."
+        if self._selector:
+            self._selector.complete(self._active, self._pending, message, error=bool(error))
         self._refresh_status()
 
-    def _on_progress(self, status):
-        if self._loading:
-            self._startup_status = status
-        else:
+    def _on_progress(self, status, percent=None):
+        if self._stopping.is_set() or self._cancel_job.is_set():
+            return
+        self._percent = percent
+        if self._ready:
             self._download_status = status
+        else:
+            self._startup_status = status
+        if self._selector:
+            self._selector.progress(status, percent)
         self._refresh_status()
 
     def _download(self, tier):
@@ -222,49 +323,36 @@ class GhostWrite(QObject):
 
         def progress(done, total):
             nonlocal last
-            if total > 0 and (pct := int(done / total * 100)) != last:
+            pct = int(done / total * 100)
+            if pct != last:
                 last = pct
-                self._progress.emit(f"{label} {pct}%")
+                msg = f"{label} {pct}%  ({done / 1e6:.0f} of {total / 1e6:.0f} MB)"
+                self._transfer_progress.emit(msg, pct)
+                if done == total:
+                    self._progress.emit("Verifying model…")
 
-        download_model(tier, progress_cb=progress, cancel_flag=self._stopping)
+        download_model(tier, progress_cb=progress, cancel_flag=self._cancel_job)
 
     def _open_model_selector(self):
-        if self._selector:
-            self._selector.close()
-        self._selector = ModelSelectorWindow()
-        self._selector.model_change_requested.connect(self._on_model_change_requested)
-        self._selector.show()
+        if not self._selector or not self._selector.isVisible():
+            self._selector = ModelSelectorWindow(
+                active=self._active, pending=self._pending,
+                selected=self._target if self._working or not self._ready else None,
+            )
+            self._selector.setWindowIcon(self._icon)
+            self._selector.model_change_requested.connect(self._on_model_change_requested)
+            self._selector.cancel_requested.connect(self._cancel_setup)
+            if self._working:
+                self._selector.progress(self._download_status or self._startup_status, self._percent)
+            self._selector.show()
+        self._selector.raise_()
+        self._selector.activateWindow()
+
+    def _cancel_setup(self):
+        self._cancel_job.set()
 
     def _on_model_change_requested(self, tier):
-        if self._stopping.is_set():
-            return
-        self._model_action.setText(f"Model: {MODELS[tier].label} (on next launch)")
-        if is_model_downloaded(tier):
-            self._on_download_finished(tier, True)
-        else:
-            self._download_status = "Starting download…"
-            self._refresh_status()
-            self._background.submit(self._download_new_model, tier)
-
-    def _download_new_model(self, tier):
-        try:
-            self._download(tier)
-        except Exception as exc:
-            if not self._stopping.is_set():
-                log.warning("model_download_failed error=%s", type(exc).__name__)
-                self._download_finished.emit(tier, False)
-        else:
-            self._download_finished.emit(tier, True)
-
-    def _on_download_finished(self, tier, success):
-        if self._stopping.is_set():
-            return
-        self._download_status = ""
-        self._refresh_status()
-        if success:
-            self._tray.showMessage("GhostWrite", f"{MODELS[tier].label} ready. Restart to apply.")
-        else:
-            self._notify_error("Download failed. Try again from the tray.")
+        self._begin(tier)
 
     def _on_hotkey(self, selected_text: str):
         if self._stopping.is_set():
@@ -281,6 +369,7 @@ class GhostWrite(QObject):
             self._preview.close()
         self._popup = PopupWindow(selected_text)
         self._popup.submitted.connect(self._on_prompt_submitted)
+        self._popup.model_requested.connect(self._open_model_selector)
         self._popup.show()
 
     def _on_prompt_submitted(self, selected_text: str, prompt: str):
@@ -327,6 +416,20 @@ class GhostWrite(QObject):
 
 def main():
     _configure_logging()
+    if sys.argv[1:] == ["--self-test"]:
+        # Offline check for a packaged build. No tray, registration or user input.
+        app = QApplication(sys.argv)
+        try:
+            if _load_icon().isNull() or not is_model_downloaded("fast"):
+                sys.exit(2)
+            llm_service.load(tier="fast")
+            result = "".join(llm_service.stream("She dont know where the keys are.", "/fix"))
+            sys.exit(0 if "keys" in result.lower() else 3)
+        except Exception as exc:
+            log.error("self_test_failed error=%s", type(exc).__name__)
+            sys.exit(4)
+        finally:
+            llm_service.unload()
     _mutex = ensure_single_instance()
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)

@@ -15,4 +15,17 @@ The wheel hashes in `requirements.txt` target this Windows and Python combinatio
 
 ## Standalone executable
 
-The existing `build.spec` is retained for the later packaging phase. It still references native DLLs from the old `.gw` environment and requests administrator privileges. The source setup above does not build a distributable executable.
+Use the prepared environment above and install the x64 Microsoft Visual C++ Redistributable on the build machine if `System32\vcomp140.dll` is missing. Quit any running instance of GhostWrite before rebuilding or checking the shortcut.
+
+```powershell
+.\scripts\build.ps1
+Get-FileHash .\dist\GhostWrite.exe -Algorithm SHA256
+Get-Content .\dist\GhostWrite.exe.sha256
+.\.venv\Scripts\python.exe scripts/check_windows.py
+```
+
+The build script installs the pinned packaging tools in `.venv`, runs PyInstaller and writes the executable and checksum to `dist\`. Compare the two hexadecimal digests ignoring case. Rebuilding replaces both tracked release files. The executable includes the CPU inference libraries, OpenMP runtime and Qt. Models are downloaded separately.
+
+The check requires a Windows desktop and a cached Fast model. Pass the full path to the original Fast GGUF file as the first argument if it is outside the normal cache. The check inspects the manifest and archive, registers and releases Ctrl+Alt+G, tests Qt dispatch with a synthetic selection and runs the packaged offline rewrite in a temporary profile. It does not send keys or write to the desktop clipboard.
+
+For a standalone smoke check, run `GhostWrite.exe --self-test` with Fast cached. The process exits with 0 for a successful rewrite, 2 for a missing icon or unverified Fast model, 3 for unexpected output and 4 for a runtime exception. Use a process runner that waits for the GUI executable to exit.

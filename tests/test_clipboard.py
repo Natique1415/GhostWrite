@@ -5,7 +5,27 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 from ghostwrite.integration import clipboard_manager as cm
-from ghostwrite.integration.hotkey_listener import HOTKEY, HotkeyListener
+from ghostwrite.integration.hotkey_listener import HOTKEY_ID, MODIFIERS, HotkeyListener
+
+
+class ClipboardMemoryTests(unittest.TestCase):
+    def test_native_buffer_includes_exactly_the_saved_bytes(self):
+        def receive(fmt, handle):
+            self.assertEqual(cm.clipboard.GetGlobalMemory(handle), raw)
+            cm._kernel.GlobalFree(handle)  # Simulate the owner's release on success.
+
+        with patch.object(cm.clipboard, "SetClipboardData", side_effect=receive):
+            for fmt, raw in [(13, "sample\0".encode("utf-16-le")), (1, b"1234\0"),
+                             (0xC001, b"12345678"), (0xC002, b"\0abc\0xyz\0")]:
+                with self.subTest(fmt=fmt):
+                    cm._write_format(fmt, raw)
+
+    def test_failed_transfer_frees_the_handle(self):
+        with patch.object(cm.clipboard, "SetClipboardData", side_effect=OSError), \
+                patch.object(cm._kernel, "GlobalFree", wraps=cm._kernel.GlobalFree) as free:
+            with self.assertRaises(OSError):
+                cm._write_format(1, b"test\0")
+            free.assert_called_once()
 
 
 class ClipboardTests(unittest.TestCase):
@@ -20,7 +40,7 @@ class ClipboardTests(unittest.TestCase):
         self.cb.OpenClipboard = Mock()
         self.cb.CloseClipboard = Mock()
         self.cb.EmptyClipboard = Mock()
-        self.cb.SetClipboardData = Mock()
+        self.write_format = self.enterContext(patch.object(cm, "_write_format"))
         self.cb.EnumClipboardFormats = Mock(side_effect=[13, 0xC001, 0])
         self.cb.GetClipboardFormatName = Mock(return_value="HTML Format")
         self.cb.GetClipboardDataHandle = Mock(side_effect=[55, 56])
@@ -41,7 +61,7 @@ class ClipboardTests(unittest.TestCase):
 
     def assert_restored(self):
         self.cb.EmptyClipboard.assert_called_once()
-        self.assertEqual(self.cb.SetClipboardData.call_args_list,
+        self.assertEqual(self.write_format.call_args_list,
                          [call(13, b"old"), call(0xC001, b"<b>old</b>")])
         self.assertEqual(self.cb.CloseClipboard.call_count, 2)
         self.gui.DestroyWindow.assert_called_once()
@@ -63,6 +83,18 @@ class ClipboardTests(unittest.TestCase):
         self.assertEqual(self.manager.get_selected_text(), "new")
         self.keys.assert_called_once_with("ctrl+insert")
         self.assert_restored()
+
+    def test_chromium_text_metadata_is_restored_verbatim(self):
+        self.cb.EnumClipboardFormats.side_effect = [13, 0xC001, 0xC002, 0xC003, 0]
+        self.cb.GetClipboardFormatName.side_effect = [
+            "Chromium Web Custom MIME Data Format", "Chromium internal source RFH token",
+            "Chromium internal source URL",
+        ]
+        self.cb.GetClipboardDataHandle.side_effect = [55, 56, 57, 58]
+        raw = [b"sample", b"metadata", b"token", b"source"]
+        self.cb.GetGlobalMemory.side_effect = raw
+        self.assertEqual(self.manager.get_selected_text(), "new")
+        self.assertEqual([w.args[1] for w in self.write_format.call_args_list], raw)
 
     def test_unsupported_or_unreadable_snapshot_never_sends_copy(self):
         self.cb.EnumClipboardFormats.side_effect = [15, 0]
@@ -109,7 +141,7 @@ class ClipboardTests(unittest.TestCase):
         self.cb.EmptyClipboard.assert_not_called()
 
     def test_one_format_failure_does_not_skip_remaining_formats(self):
-        self.cb.SetClipboardData.side_effect = [OSError(), None]
+        self.write_format.side_effect = [OSError(), None]
         with self.assertRaises(cm.ClipboardError):
             self.manager.get_selected_text()
         self.assert_restored()
@@ -123,12 +155,14 @@ class ClipboardTests(unittest.TestCase):
             release.wait(2)
             return "test"
 
-        with patch.object(cm.keyboard, "add_hotkey") as register, patch.object(
+        self.enterContext(patch("ghostwrite.integration.hotkey_listener.QCoreApplication"))
+        api = self.enterContext(patch("ghostwrite.integration.hotkey_listener.win32gui"))
+        with patch.object(
             listener._clipboard, "get_selected_text", side_effect=capture
         ) as get:
             listener.start()
             listener.start()
-            register.assert_called_once_with(HOTKEY, listener._on_hotkey_pressed)
+            api.RegisterHotKey.assert_called_once_with(None, HOTKEY_ID, MODIFIERS, ord("G"))
             listener._on_hotkey_pressed()
             self.assertTrue(entered.wait(1))
             listener._on_hotkey_pressed()
@@ -137,5 +171,5 @@ class ClipboardTests(unittest.TestCase):
             listener.stop()
             listener._on_hotkey_pressed()
             get.assert_called_once()
-            register.return_value.assert_called_once()
+            api.UnregisterHotKey.assert_called_once_with(None, HOTKEY_ID)
             self.assertFalse(listener._capture.is_alive())

@@ -1,71 +1,33 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
+from pathlib import Path
 
-block_cipher = None
+from PyInstaller.utils.hooks import collect_dynamic_libs
+
+native = collect_dynamic_libs("llama_cpp")
+if not native:
+    raise RuntimeError("The Windows llama.cpp CPU wheel is missing its DLLs")
+# ggml-cpu imports Microsoft's OpenMP runtime. Use the installed x64 VC++
+# redistributable rather than letting a different program's PATH supply it.
+openmp = Path(os.environ["SystemRoot"]) / "System32" / "vcomp140.dll"
+if not openmp.is_file():
+    raise RuntimeError("Install the x64 Visual C++ redistributable on the build machine")
+native.append((str(openmp), "."))
 
 a = Analysis(
-    ['main.py'],
-    pathex=['src'],
-    binaries=[
-        ('.gw\\Lib\\site-packages\\llama_cpp\\lib\\llama.dll', 'llama_cpp\\lib'),
-        ('.gw\\Lib\\site-packages\\llama_cpp\\lib\\ggml.dll',  'llama_cpp\\lib'),
-        ('.gw\\Lib\\site-packages\\llama_cpp\\lib\\llava.dll', 'llama_cpp\\lib'),
-        ('.gw\\Lib\\site-packages\\bin\\llama.dll',            'bin'),
-    ],
-    datas=[
-        ('src/ghostwrite/icon.ico', '.'),
-    ],
-    hiddenimports=[
-        'llama_cpp',
-        'llama_cpp.llama',
-        'llama_cpp.llama_cpp',
-        'PyQt6.QtCore',
-        'PyQt6.QtGui',
-        'PyQt6.QtWidgets',
-        'PyQt6.sip',
-        'keyboard',
-        'pyperclip',
-    ],
-    hookspath=[],
-    hooksconfig={},
-    runtime_hooks=[],
-    excludes=[
-        'matplotlib',
-        'pandas',
-        'scipy',
-        # numpy NOT excluded — llama-cpp-python requires it
-        'tkinter',
-        'unittest',
-        'xml',
-        'xmlrpc',
-    ],
-    win_no_prefer_redirects=False,
-    win_private_assemblies=False,
-    cipher=block_cipher,
-    noarchive=False,
+    ["main.py"],
+    pathex=["src"],
+    binaries=native,
+    datas=[("src/ghostwrite/icon.ico", ".")],
+    excludes=["tkinter", "matplotlib", "pandas", "scipy"],
 )
-
-pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
-
+pyz = PYZ(a.pure)
 exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
-    [],
-    name='GhostWrite',
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=True,
-    upx_exclude=['vcruntime140.dll', 'python3*.dll'],
-    runtime_tmpdir=None,
+    pyz, a.scripts, a.binaries, a.datas, [],
+    name="GhostWrite",
+    icon="src/ghostwrite/icon.ico",
+    version="version_info.txt",
     console=False,
-    disable_windowed_traceback=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-    icon='src/ghostwrite/icon.ico',
-    version='version_info.txt',
-    uac_admin=True,        # always request elevation — fixes keyboard global hotkey
+    upx=False,
+    uac_admin=False,
 )

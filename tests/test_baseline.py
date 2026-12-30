@@ -94,6 +94,7 @@ class BaselineTests(unittest.TestCase):
         with patch.object(QSystemTrayIcon, "show"), patch.object(app, "llm_service") as service:
             controller = app.GhostWrite(self.qt)
             self.addCleanup(controller.shutdown)
+            controller._loading = True
             with patch.object(app, "is_model_downloaded", return_value=True):
                 controller._bootstrap()
             service.load.assert_called_once()

@@ -1,5 +1,6 @@
 """Capture a Windows selection without clearing or polling the previous text."""
 
+import ctypes
 import time
 from contextlib import contextmanager
 
@@ -11,6 +12,15 @@ import win32clipboard as clipboard
 import win32con
 import win32gui
 import win32process
+
+_kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+_kernel.GlobalAlloc.argtypes = (ctypes.c_uint, ctypes.c_size_t)
+_kernel.GlobalAlloc.restype = ctypes.c_void_p
+_kernel.GlobalLock.argtypes = (ctypes.c_void_p,)
+_kernel.GlobalLock.restype = ctypes.c_void_p
+_kernel.GlobalUnlock.argtypes = (ctypes.c_void_p,)
+_kernel.GlobalFree.argtypes = (ctypes.c_void_p,)
+_kernel.GlobalFree.restype = ctypes.c_void_p
 
 
 class ClipboardError(Exception):
@@ -53,6 +63,9 @@ def _snapshot():
             if fmt < 0xC000 or clipboard.GetClipboardFormatName(fmt) not in {
                 "HTML Format", "Rich Text Format", "Rich Text Format Without Objects",
                 "PNG", "UTF8_STRING", "text/html", "text/plain",
+                # Chromium adds these memory-backed formats to ordinary text copies.
+                "Chromium Web Custom MIME Data Format", "Chromium internal source RFH token",
+                "Chromium internal source URL",
             }:
                 raise ClipboardError("Clipboard contains an unsupported format. Copy plain text first.")
         raw = clipboard.GetGlobalMemory(clipboard.GetClipboardDataHandle(fmt))
@@ -62,12 +75,32 @@ def _snapshot():
     return data
 
 
+def _write_format(fmt, raw):
+    # These buffers already include any terminators. Passing bytes directly
+    # to pywin32 can append another terminator on every round trip.
+    handle = _kernel.GlobalAlloc(win32con.GHND, len(raw))
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        ptr = _kernel.GlobalLock(handle)
+        if not ptr:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            ctypes.memmove(ptr, raw, len(raw))
+        finally:
+            _kernel.GlobalUnlock(handle)
+        clipboard.SetClipboardData(fmt, handle)  # Windows now owns the allocation.
+    except BaseException:
+        _kernel.GlobalFree(handle)
+        raise
+
+
 def _restore(data):
     clipboard.EmptyClipboard()
     failed = False
     for fmt, raw in data.items():
         try:
-            clipboard.SetClipboardData(fmt, raw)
+            _write_format(fmt, raw)
         except Exception:
             failed = True  # Still try the remaining formats.
     if failed:

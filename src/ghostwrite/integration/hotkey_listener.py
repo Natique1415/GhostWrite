@@ -1,16 +1,36 @@
 """Own the keyboard registration and allow at most one selection capture."""
 
+from ctypes.wintypes import MSG
 import logging
 import threading
 
-import keyboard
-from PyQt6.QtCore import QObject, pyqtSignal
+import win32con
+import win32gui
+from PyQt6.QtCore import QAbstractNativeEventFilter, QCoreApplication, QObject, pyqtSignal
 
 from ghostwrite.integration.clipboard_manager import ClipboardError, ClipboardManager
 
 
-HOTKEY = "ctrl+alt+g"
+HOTKEY_ID = 0x4757
+MOD_NOREPEAT = 0x4000
+MODIFIERS = win32con.MOD_CONTROL | win32con.MOD_ALT | MOD_NOREPEAT
 log = logging.getLogger(__name__)
+
+
+class _HotkeyFilter(QAbstractNativeEventFilter):
+    """Receive thread-local WM_HOTKEY messages on the Qt event loop."""
+
+    def __init__(self, callback):
+        super().__init__()
+        self.callback = callback
+
+    def nativeEventFilter(self, event_type, message):
+        if bytes(event_type) in (b"windows_dispatcher_MSG", b"windows_generic_MSG"):
+            msg = MSG.from_address(int(message))
+            if not msg.hWnd and msg.message == win32con.WM_HOTKEY and msg.wParam == HOTKEY_ID:
+                self.callback()
+                return True, 0
+        return False, 0
 
 
 class HotkeyListener(QObject):
@@ -22,21 +42,29 @@ class HotkeyListener(QObject):
         self._clipboard = ClipboardManager()
         self._lock = threading.Lock()
         self._capture = None
-        self._remove = None
+        self._filter = _HotkeyFilter(self._on_hotkey_pressed)
+        self._registered = False
         self._stopped = threading.Event()
 
     def start(self):
-        if self._remove is None and not self._stopped.is_set():
-            self._remove = keyboard.add_hotkey(HOTKEY, self._on_hotkey_pressed)
+        if self._registered or self._stopped.is_set():
+            return
+        app = QCoreApplication.instance()
+        if app is None:
+            raise RuntimeError("Hotkey registration requires the Qt event loop")
+        win32gui.RegisterHotKey(None, HOTKEY_ID, MODIFIERS, ord("G"))
+        app.installNativeEventFilter(self._filter)
+        self._registered = True
 
     def stop(self):
         self._stopped.set()
-        if self._remove:
+        if self._registered:
+            QCoreApplication.instance().removeNativeEventFilter(self._filter)
             try:
-                self._remove()
-            except Exception as exc:
+                win32gui.UnregisterHotKey(None, HOTKEY_ID)
+            except win32gui.error as exc:
                 log.warning("hotkey_unregister_failed error=%s", type(exc).__name__)
-            self._remove = None
+            self._registered = False
         with self._lock:
             capture = self._capture
         if capture:

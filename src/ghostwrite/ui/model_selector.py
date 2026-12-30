@@ -1,275 +1,174 @@
-"""
-model_selector.py — tray-launched model switcher window
-"""
+"""One setup and model-selection surface shared by the tray and command palette."""
 
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QFrame, QGraphicsDropShadowEffect,
+    QButtonGroup, QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QPropertyAnimation, QEasingCurve, QPoint, pyqtProperty
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QScreen
 
+from ghostwrite.core import settings
+from ghostwrite.models.model_registry import MODELS, get_model_path, is_downloaded
 from ghostwrite.ui.theme import ThemeManager
-from ghostwrite.models.model_registry import MODELS, is_downloaded, stars, format_size
-from ghostwrite.core import settings as Settings
 
 
-class ModelCard(QWidget):
-    """Single model option card."""
-    selected = pyqtSignal(str)   # emits tier
+class ModelSelectorWindow(QDialog):
+    model_change_requested = pyqtSignal(str)
+    cancel_requested = pyqtSignal()
 
-    def __init__(self, tier: str, current_tier: str, parent=None):
+    def __init__(self, parent=None, *, active=None, pending=None, selected=None):
         super().__init__(parent)
-        self._tier = tier
-        self._info = MODELS[tier]
-        self._is_current = (tier == current_tier)
-        self._build()
-        self._apply_theme()
+        self.setWindowTitle("GhostWrite")
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
+        self.setFixedWidth(474)
+        self._active = active
+        self._pending = pending
+        self._current_tier = selected or pending or active or settings.get("model_tier")
+        self._busy = False
+        self._finished = False
 
-    def _build(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(4)
-
-        top = QHBoxLayout()
-
-        self._name_lbl = QLabel(self._info.label)
-        self._name_lbl.setObjectName("CardName")
-        top.addWidget(self._name_lbl)
-
-        top.addStretch()
-
-        # download badge or active badge
-        self._badge = QLabel()
-        self._badge.setObjectName("CardBadge")
-        self._refresh_badge()
-        top.addWidget(self._badge)
-
-        layout.addLayout(top)
-
-        self._desc_lbl = QLabel(self._info.description)
-        self._desc_lbl.setObjectName("CardDesc")
-        layout.addWidget(self._desc_lbl)
-
-        stats = QHBoxLayout()
-        stats.setSpacing(16)
-
-        speed_lbl = QLabel(f"Speed  {stars(self._info.speed_stars)}")
-        speed_lbl.setObjectName("CardStats")
-        stats.addWidget(speed_lbl)
-
-        quality_lbl = QLabel(f"Quality  {stars(self._info.quality_stars)}")
-        quality_lbl.setObjectName("CardStats")
-        stats.addWidget(quality_lbl)
-
-        ram_lbl = QLabel(f"RAM  {self._info.min_ram_gb}GB+")
-        ram_lbl.setObjectName("CardStats")
-        stats.addWidget(ram_lbl)
-
-        stats.addStretch()
-        layout.addLayout(stats)
-
-        if not self._is_current:
-            self._select_btn = QPushButton(self._btn_label())
-            self._select_btn.setObjectName("SelectBtn")
-            self._select_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            self._select_btn.clicked.connect(lambda: self.selected.emit(self._tier))
-            layout.addWidget(self._select_btn)
-
-    def _refresh_badge(self):
-        if self._is_current:
-            self._badge.setText("Active")
-        elif is_downloaded(self._tier):
-            self._badge.setText("Downloaded")
-        else:
-            self._badge.setText(format_size(self._info.size_mb))
-
-    def _btn_label(self) -> str:
-        """Always read fresh from disk — never cached."""
-        if is_downloaded(self._tier):
-            return "Switch to this model"
-        return f"Download and switch  ({format_size(self._info.size_mb)})"
-
-    def refresh(self):
-        """Call after a download completes to update button + badge."""
-        self._refresh_badge()
-        if hasattr(self, "_select_btn"):
-            self._select_btn.setText(self._btn_label())
-
-    def _apply_theme(self):
-        t = ThemeManager
-        is_active = self._is_current
-
-        border_color = t.ACCENT if is_active else t.BORDER
-        bg_color = t.ITEM_SEL if is_active else t.PREV_BOX_BG
-
-        self.setStyleSheet(f"""
-            QWidget {{
-                background: {bg_color};
-                border: 1px solid {border_color};
-                border-radius: 10px;
-            }}
-            QLabel#CardName {{
-                color: {t.TEXT}; font-size: 14px; font-weight: 600;
-                background: transparent; border: none;
-            }}
-            QLabel#CardDesc {{
-                color: {t.SUBTEXT}; font-size: 12px;
-                background: transparent; border: none;
-            }}
-            QLabel#CardStats {{
-                color: {t.HINT}; font-size: 11px; letter-spacing: 0.5px;
-                background: transparent; border: none;
-            }}
-            QLabel#CardBadge {{
-                color: {'white' if is_active else t.SUBTEXT};
-                background: {t.ACCENT if is_active else t.ITEM_HOVER};
-                border: none; border-radius: 4px;
-                font-size: 10px; font-weight: 600;
-                padding: 2px 7px;
-            }}
-            QPushButton#SelectBtn {{
-                background: {t.ACCENT}; border: none; border-radius: 7px;
-                color: white; font-size: 12px; font-weight: 600;
-                padding: 6px 14px; margin-top: 4px;
-            }}
-            QPushButton#SelectBtn:hover {{ background: #6875f5; }}
-        """)
-
-
-class ModelSelectorWindow(QWidget):
-    """Floating model selection window, launched from tray."""
-
-    model_change_requested = pyqtSignal(str)   # emits new tier
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._opacity = 0.0
-        self._current_tier = Settings.get("model_tier")
-        self._setup_window()
-        self._build_ui()
-        self._center()
-        ThemeManager.changed.connect(self._rebuild)
-
-    def _setup_window(self):
-        self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint |
-            Qt.WindowType.WindowStaysOnTopHint |
-            Qt.WindowType.Tool
-        )
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
-        self.setFixedWidth(480)
-
-    def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 16, 16, 16)
+        root.setContentsMargins(24, 22, 24, 22)
         root.setSpacing(10)
-
-        # header
-        header = QHBoxLayout()
-        title = QLabel("Choose Model")
-        title.setStyleSheet(f"color: {ThemeManager.TEXT}; font-size: 15px; font-weight: 600;")
-        header.addWidget(title)
-        header.addStretch()
-
-        close_btn = QPushButton("✕")
-        close_btn.setFixedSize(28, 28)
-        close_btn.setFlat(True)
-        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        close_btn.clicked.connect(self.close)
-        close_btn.setStyleSheet(f"""
-            QPushButton {{ background: transparent; border: none; color: {ThemeManager.SUBTEXT}; font-size: 12px; border-radius: 6px; }}
-            QPushButton:hover {{ background: {ThemeManager.ITEM_HOVER}; color: {ThemeManager.TEXT}; }}
-        """)
-        header.addWidget(close_btn)
-        root.addLayout(header)
-
-        # note about swap on next launch
-        self._note = QLabel("Changes take effect on next launch. New models download in the background.")
+        top = QHBoxLayout()
+        top.addWidget(QLabel("GHOSTWRITE", objectName="brand"))
+        top.addStretch()
+        top.addWidget(QLabel("Ctrl + Alt + G", objectName="shortcut"))
+        root.addLayout(top)
+        self._title = QLabel("Choose a model" if active else "Set up offline writing", objectName="title")
+        root.addWidget(self._title)
+        note = ("Your current model stays available. Restart GhostWrite to apply a change."
+                if active else "Choose a Qwen2.5 model. GhostWrite downloads it from Hugging Face once. Your writing stays on this computer.")
+        self._note = QLabel(note)
         self._note.setWordWrap(True)
-        self._note.setStyleSheet(f"color: {ThemeManager.HINT}; font-size: 11px;")
         root.addWidget(self._note)
+        root.addSpacing(4)
+        self._group = QButtonGroup(self)
+        self._choices = {}
+        for tier in MODELS:
+            button = QPushButton()
+            button.setObjectName("model")
+            button.setCheckable(True)
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda _, value=tier: self._select(value))
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._group.addButton(button)
+            self._choices[tier] = button
+            root.addWidget(button)
+        self._status = QLabel()
+        self._status.setWordWrap(True)
+        self._status.setTextFormat(Qt.TextFormat.PlainText)
+        root.addWidget(self._status)
+        self._progress = QProgressBar()
+        self._progress.setFixedHeight(6)
+        self._progress.setTextVisible(False)
+        self._progress.hide()
+        root.addWidget(self._progress)
+        actions = QHBoxLayout()
+        self._secondary = QPushButton("Close")
+        self._secondary.setAutoDefault(False)
+        self._secondary.clicked.connect(self._secondary_clicked)
+        self._action = QPushButton(objectName="primary")
+        self._action.setDefault(True)
+        self._action.clicked.connect(self._submit)
+        actions.addWidget(self._secondary)
+        actions.addStretch()
+        actions.addWidget(self._action)
+        root.addLayout(actions)
+        self._style()
+        ThemeManager.changed.connect(self._style)
+        self._select(self._current_tier)
 
-        # model cards
-        for tier in ["fast", "balanced", "quality"]:
-            card = ModelCard(tier, self._current_tier)
-            card.selected.connect(self._on_model_selected)
-            root.addWidget(card)
+    def _style(self):
+        t = ThemeManager
+        muted = "#b5b6c0" if t.mode == "dark" else "#505361"
+        self.setStyleSheet(f"""
+            QDialog {{ background: {t.BG}; }}
+            QLabel {{ font: 13px 'Segoe UI'; color: {muted}; }}
+            #brand {{ font-size: 11px; font-weight: 700; letter-spacing: 2px; color: {t.TEXT}; }}
+            #shortcut {{ padding: 4px 9px; background: {t.ITEM_SEL}; border-radius: 5px; }}
+            #title {{ font-size: 23px; font-weight: 600; color: {t.TEXT}; }}
+            QPushButton {{ font: 13px 'Segoe UI'; background: {t.ITEM_SEL}; color: {t.TEXT};
+                           border: 1px solid {t.BORDER}; border-radius: 8px; padding: 9px 15px; }}
+            QPushButton#model {{ text-align: left; padding: 12px 15px; background: {t.PREV_BOX_BG}; }}
+            QPushButton#model:checked {{ background: {t.ITEM_SEL}; border: 2px solid {t.ACCENT}; padding: 11px 14px; }}
+            QPushButton:hover, QPushButton:focus {{ border-color: {t.ACCENT}; }}
+            QPushButton#primary {{ background: #505ce0; color: white; font-weight: 600; }}
+            QPushButton#primary:disabled {{ background: {t.ITEM_SEL}; color: {muted}; }}
+            QProgressBar {{ background: {t.ITEM_SEL}; border: none; border-radius: 3px; }}
+            QProgressBar::chunk {{ background: {t.ACCENT}; border-radius: 3px; }}
+        """)
 
+    def _refresh_choices(self):
+        for tier, button in self._choices.items():
+            info = MODELS[tier]
+            state = info.size_label
+            if tier == self._active:
+                state = "Active"
+            elif tier == self._pending:
+                state = "Next launch"
+            elif is_downloaded(tier):
+                state = "On disk"
+            elif get_model_path(tier).with_suffix(".part").is_file():
+                state += " · Partial"
+            button.setText(f"{info.label}   ·   {info.parameters}   ·   {state}\n{info.description}")
+            button.setEnabled(not self._busy)
+        self._choices[self._current_tier].setChecked(True)
+
+    def _select(self, tier):
+        self._current_tier = tier
+        self._refresh_choices()
+        self._finished = tier == (self._pending or self._active)
+        self._status.setText("Select text and press Ctrl+Alt+G to rewrite it.")
+        if self._finished:
+            label = "Done"
+        elif tier == self._active:
+            label = "Keep current model"
+        elif is_downloaded(tier):
+            label = "Verify and switch" if self._active else "Verify and start"
+        else:
+            label = "Resume download" if get_model_path(tier).with_suffix(".part").is_file() else "Download"
+            label += f"  ·  {MODELS[tier].size_label}"
+        self._action.setText(label)
+
+    def _submit(self):
+        if self._finished:
+            self.accept()
+        elif not self._busy:
+            self.model_change_requested.emit(self._current_tier)
+
+    def _secondary_clicked(self):
+        if self._busy:
+            self._secondary.setEnabled(False)
+            self._secondary.setText("Cancelling…")
+            self.cancel_requested.emit()
+        else:
+            self.reject()
+
+    def progress(self, status, percent=None):
+        self._busy = True
+        self._status.setText(status)
+        self._progress.setRange(0, 100 if percent is not None else 0)
+        if percent is not None:
+            self._progress.setValue(percent)
+        self._progress.show()
+        self._secondary.setText("Cancel")
+        self._action.setEnabled(False)
+        self._action.setText("Working…")
+        for button in self._choices.values():
+            button.setEnabled(False)
+
+    def complete(self, active, pending, message, *, error=False):
+        self._active, self._pending = active, pending
+        self._busy = False
+        self._progress.hide()
+        self._secondary.setEnabled(True)
+        self._secondary.setText("Close")
+        self._action.setEnabled(True)
+        self._select(self._current_tier if error else pending or active)
+        if error:
+            self._finished = False
+            self._action.setText("Retry")
+        self._status.setText(message)
+        if active and not error:
+            self._title.setText("Ready to write" if not pending else "Model verified")
+            self._note.setText("GhostWrite runs in the system tray. You can change models there at any time.")
         self.adjustSize()
-
-    def _rebuild(self):
-        # full rebuild on theme change — easiest way to recolor all cards
-        old = self.layout()
-        if old:
-            while old.count():
-                item = old.takeAt(0)
-                if item.widget():
-                    item.widget().deleteLater()
-            QWidget().setLayout(old)
-        self._build_ui()
-        self.update()
-
-    def _on_model_selected(self, tier: str):
-        Settings.set("model_tier", tier)
-        self.model_change_requested.emit(tier)
-        self.close()
-
-    def _get_opacity(self):
-        return self._opacity
-
-    def _set_opacity(self, v):
-        self._opacity = v
-        self.update()
-
-    animatedOpacity = pyqtProperty(float, _get_opacity, _set_opacity)
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setOpacity(self._opacity)
-        path = QPainterPath()
-        path.addRoundedRect(1, 1, self.width() - 2, self.height() - 2, 13, 13)
-        painter.fillPath(path, QColor(ThemeManager.BG))
-        painter.setPen(QColor(ThemeManager.BORDER))
-        painter.drawPath(path)
-
-    def showEvent(self, event):
-        # Rebuild cards fresh every time window opens so downloaded state is current
-        self._current_tier = Settings.get("model_tier")
-        self._rebuild()
-        super().showEvent(event)
-        self._fade = QPropertyAnimation(self, b"animatedOpacity")
-        self._fade.setDuration(140)
-        self._fade.setStartValue(0.0)
-        self._fade.setEndValue(1.0)
-        self._fade.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._fade.start()
-
-        self._slide = QPropertyAnimation(self, b"pos")
-        self._slide.setDuration(160)
-        start = QPoint(self.x(), self.y() + 14)
-        self._slide.setStartValue(start)
-        self._slide.setEndValue(self.pos())
-        self._slide.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._slide.start()
-
-    def keyPressEvent(self, event):
-        if event.key() == Qt.Key.Key_Escape:
-            self.close()
-        super().keyPressEvent(event)
-
-    def closeEvent(self, event):
-        try:
-            ThemeManager.changed.disconnect(self._rebuild)
-        except Exception:
-            pass
-        super().closeEvent(event)
-
-    def _center(self):
-        screen = QScreen.availableGeometry(self.screen())
-        self.move(
-            screen.center().x() - self.width() // 2,
-            screen.center().y() - self.height() // 2,
-        )

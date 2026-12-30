@@ -50,6 +50,8 @@ class ReliabilityTests(unittest.TestCase):
         self.qt.processEvents()
 
     def controller(self):
+        if not settings.is_configured():
+            settings.set("model_tier", "fast")
         controller = app.GhostWrite(self.qt)
         self.addCleanup(controller.shutdown)
         self.enterContext(patch.object(controller._hotkey, "start"))
@@ -294,10 +296,11 @@ class ReliabilityTests(unittest.TestCase):
 
     def test_cancel_download_closes_response_and_keeps_partial(self):
         response = io.BytesIO(b"data")
-        response.headers = {"Content-Length": "4"}
+        response.status = 200
+        response.headers = {}
         stop = threading.Event()
         with patch("urllib.request.urlopen", return_value=response), self.assertRaises(InterruptedError):
-            model_manager.download_model("fast", lambda *_: stop.set(), stop)
+            model_manager.download_model("fast", lambda done, _: done and stop.set(), stop)
         self.assertTrue(response.closed)
         path = model_manager.get_model_path("fast")
         self.assertFalse(path.exists())

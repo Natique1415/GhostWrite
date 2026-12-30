@@ -1,66 +1,57 @@
-"""
-model_registry.py — curated model list with metadata
-"""
+"""Pinned GGUF artifacts. Sizes and SHA-256 values come from the publisher's LFS metadata."""
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
-import os
 
 
-@dataclass
+@dataclass(frozen=True)
 class ModelInfo:
-    tier:        str    # fast | balanced | quality
-    label:       str    # shown in UI
-    description: str    # one-line description
-    filename:    str    # .gguf filename
-    url:         str    # HuggingFace direct download URL
-    size_mb:     int    # approximate download size
-    min_ram_gb:  int    # minimum RAM to run
-    speed_stars: int    # 1-5
-    quality_stars: int  # 1-5
+    tier: str
+    label: str
+    description: str
+    parameters: str
+    revision: str
+    size_bytes: int
+    sha256: str
+
+    @property
+    def filename(self):
+        return f"Qwen2.5-{self.parameters}-Instruct-Q4_K_M.gguf"
+
+    @property
+    def url(self):
+        repo = f"bartowski/Qwen2.5-{self.parameters}-Instruct-GGUF"
+        return f"https://huggingface.co/{repo}/resolve/{self.revision}/{self.filename}"
+
+    @property
+    def size_label(self):
+        if self.size_bytes >= 1_000_000_000:
+            return f"{self.size_bytes / 1e9:.2f} GB"
+        return f"{self.size_bytes / 1e6:.0f} MB"
 
 
 MODELS = {
     "fast": ModelInfo(
-        tier          = "fast",
-        label         = "Fast",
-        description   = "Quick edits, grammar fixes, short text",
-        filename      = "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
-        url           = "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
-        size_mb       = 400,
-        min_ram_gb    = 4,
-        speed_stars   = 5,
-        quality_stars = 3,
+        "fast", "Fast", "Grammar fixes and short edits", "0.5B",
+        "41ba88dbac95fed2528c92514c131d73eb5a174b", 397808192,
+        "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653",
     ),
     "balanced": ModelInfo(
-        tier          = "balanced",
-        label         = "Balanced",
-        description   = "Good all-rounder for most tasks",
-        filename      = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
-        url           = "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
-        size_mb       = 900,
-        min_ram_gb    = 6,
-        speed_stars   = 4,
-        quality_stars = 4,
+        "balanced", "Balanced", "Everyday rewrites and emails", "1.5B",
+        "9eadc66189c7641e1ddd226b8267a9119b2ce2d4", 986048768,
+        "1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370",
     ),
     "quality": ModelInfo(
-        tier          = "quality",
-        label         = "Quality",
-        description   = "Best output, longer text, complex rewrites",
-        filename      = "Qwen2.5-3B-Instruct-Q4_K_M.gguf",
-        url           = "https://huggingface.co/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/main/Qwen2.5-3B-Instruct-Q4_K_M.gguf",
-        size_mb       = 1800,
-        min_ram_gb    = 8,
-        speed_stars   = 3,
-        quality_stars = 5,
+        "quality", "Quality", "More complex instructions and edits", "3B",
+        "f302c64a2269a69fb27b2f9473b362f5bb8e78d8", 1929903264,
+        "9c9f56a391a3abbd5b89d0245bf6106081bcc3173119d4229235dd9d23253f94",
     ),
 }
 
 
 def get_model_dir() -> Path:
-    base = Path(os.environ.get("APPDATA", Path.home())) / "GhostWrite" / "models"
-    base.mkdir(parents=True, exist_ok=True)
-    return base
+    return Path(os.environ.get("APPDATA", Path.home())) / "GhostWrite" / "models"
 
 
 def get_model_path(tier: str) -> Path:
@@ -68,17 +59,9 @@ def get_model_path(tier: str) -> Path:
 
 
 def is_downloaded(tier: str) -> bool:
-    p = get_model_path(tier)
-    min_size = MODELS[tier].size_mb * 1024 * 1024 * 0.75
-    return p.exists() and p.stat().st_size > min_size
-
-
-def stars(n: int, total: int = 5) -> str:
-    return "●" * n + "○" * (total - n)
-
-
-def format_size(size_mb: int) -> str:
-    """Show MB under 1000, GB above."""
-    if size_mb >= 1000:
-        return f"{size_mb / 1024:.1f}GB"
-    return f"{size_mb}MB"
+    """Quick UI hint only. The worker checks the digest before use."""
+    path = get_model_path(tier)
+    try:
+        return path.is_file() and path.stat().st_size == MODELS[tier].size_bytes
+    except OSError:
+        return False
