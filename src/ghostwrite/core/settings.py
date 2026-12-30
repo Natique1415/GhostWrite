@@ -33,7 +33,10 @@ def load() -> dict:
 
 
 def save(settings: dict) -> None:
-    path = _settings_file()
+    write_json(_settings_file(), settings)
+
+
+def write_json(path: Path, settings: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False)
     try:

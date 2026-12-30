@@ -24,7 +24,9 @@ from ghostwrite.models.model_manager import IntegrityError, is_model_downloaded,
 from ghostwrite.models.model_registry import MODELS, is_downloaded
 from ghostwrite.ui.model_selector import ModelSelectorWindow
 from ghostwrite.inference.llm_service import llm_service
-from ghostwrite.core import settings as Settings
+from ghostwrite.core import preferences, settings as Settings
+from ghostwrite.ui.preferences import PreferencesDialog
+from ghostwrite.ui.theme import ThemeManager
 
 
 log = logging.getLogger("ghostwrite")
@@ -108,7 +110,9 @@ class GhostWrite(QObject):
         self._popup: PopupWindow | None = None
         self._preview: PreviewWindow | None = None
         self._selector: ModelSelectorWindow | None = None
-        self._hotkey = HotkeyListener(self)
+        prefs = preferences.load()
+        self._hotkey = HotkeyListener(self, key=prefs["key"])
+        ThemeManager.set_light(prefs["light"])
         self._llm = LLMClient(self)
         self._tray = self._build_tray()
         self._tray.show()
@@ -141,9 +145,20 @@ class GhostWrite(QObject):
         self._change_action = menu.addAction("Change Model…")
         self._change_action.triggered.connect(self._open_model_selector)
         menu.addSeparator()
+        menu.addAction("Preferences…").triggered.connect(self._preferences)
         menu.addAction("Quit").triggered.connect(self._app.quit)
         tray.setContextMenu(menu)
         return tray
+
+    def _preferences(self):
+        dialog = PreferencesDialog(self._hotkey)
+        if dialog.exec():
+            self._refresh_status()
+            if self._selector:
+                self._selector.refresh_shortcut()
+            if self._popup and self._popup.isVisible():
+                self._popup.refresh_commands()
+                self._popup._input.setFocus()
 
     def _refresh_status(self):
         if self._stopping.is_set():
@@ -153,7 +168,7 @@ class GhostWrite(QObject):
         elif self._generating:
             text = "Processing…"
         else:
-            text = self._download_status or "Ready  •  Ctrl+Alt+G"
+            text = self._download_status or f"Ready  •  Ctrl+Alt+{self._hotkey.key}"
         self._status_action.setText(text)
         self._tray.setToolTip(f"GhostWrite — {text}")
         label = MODELS[self._active or self._target].label
@@ -204,7 +219,7 @@ class GhostWrite(QObject):
                 self._hotkey.start()
             except Exception as exc:
                 log.warning("hotkey_failed error=%s", type(exc).__name__)
-                self._finish("", "Ctrl+Alt+G is unavailable. Free the shortcut and retry.")
+                self._finish("", f"Ctrl+Alt+{self._hotkey.key} is unavailable. Change it in tray preferences.")
                 return
         self._background.submit(self._bootstrap)
 
@@ -299,7 +314,7 @@ class GhostWrite(QObject):
             message = f"Restart GhostWrite to use {MODELS[tier].label}."
             self._tray.showMessage("GhostWrite", message)
         else:
-            message = "Select text in another app and press Ctrl+Alt+G."
+            message = f"Select text in another app and press Ctrl+Alt+{self._hotkey.key}."
         if self._selector:
             self._selector.complete(self._active, self._pending, message, error=bool(error))
         self._refresh_status()
@@ -367,7 +382,8 @@ class GhostWrite(QObject):
             self._popup.close()
         if self._preview:
             self._preview.close()
-        self._popup = PopupWindow(selected_text)
+        self._popup = PopupWindow(selected_text, model=MODELS[self._active or self._target])
+        self._popup.preferences_requested.connect(self._preferences)
         self._popup.submitted.connect(self._on_prompt_submitted)
         self._popup.model_requested.connect(self._open_model_selector)
         self._popup.show()
@@ -375,7 +391,8 @@ class GhostWrite(QObject):
     def _on_prompt_submitted(self, selected_text: str, prompt: str):
         if self._stopping.is_set() or self.sender() is not self._popup:
             return
-        self._preview = PreviewWindow(selected_text, "", prompt)
+        self._preview = PreviewWindow(selected_text, "", prompt, model=MODELS[self._active or self._target])
+        self._preview.setScreen(self._popup.screen())
         self._preview.show_loading("Thinking…")
         self._preview.retry_requested.connect(self._on_retry)
         self._preview.cancel_requested.connect(self._cancel_generation)
@@ -389,7 +406,7 @@ class GhostWrite(QObject):
     def _process(self, original, prompt, previous=""):
         self._generating = True
         self._refresh_status()
-        self._llm.process(original, prompt, previous)
+        self._llm.process(original, preferences.resolve(prompt), previous)
 
     def _cancel_generation(self):
         if self.sender() is self._preview and self._generating:

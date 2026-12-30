@@ -33,7 +33,23 @@ The default tests use offscreen Qt, temporary settings and no downloads. They sk
 
 See the [Phase 0 baseline](docs/phase-0.md), [Windows reliability checks](docs/phase-1.md), [model setup and packaging checks](docs/phase-2.md) and [Phase 3 inference results](docs/phase-3.md). The latest comparison measures short edits on Fast and Balanced and includes a separate set of ten Fast examples.
 
+## Desktop controls
+
+Open **Preferences** from the tray or press **Ctrl+,** in the command palette. Choose a shortcut letter, switch themes or display first-response and total rewrite time. Save reusable instructions one per line, for example `/brief = Summarize in ten words or fewer.` GhostWrite stores preferences and custom instructions as plain text in `%APPDATA%\GhostWrite\preferences.json`.
+
+| Action | Shortcut |
+| --- | --- |
+| Open the palette on selected text | Ctrl+Alt+G by default |
+| Browse commands | Type / and use the arrow keys |
+| Complete or run a command | Tab or Enter |
+| Toggle Changes and the editable draft | Ctrl+D |
+| Give retry instructions | Ctrl+R, then type and press Enter |
+| Copy the draft | Ctrl+Enter |
+| Stop generation or close an idle preview | Esc |
+
 ## Review a rewrite
+
+Choose **Changes** to compare the original with your latest edits. Underlined words are additions and struck-through words are removals. **Edit draft** returns to the editable version. **Copy to clipboard** always copies the current plain-text draft. See the [desktop verification notes](docs/phase-4.md).
 
 The 2,048-token window includes the selection, instruction, chat template, prior draft and generated text. If the input is too long, shorten the selection or draft. If generation runs out of room, GhostWrite restores the previous draft and suggests a shorter edit.
 

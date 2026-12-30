@@ -23,11 +23,12 @@ class _HotkeyFilter(QAbstractNativeEventFilter):
     def __init__(self, callback):
         super().__init__()
         self.callback = callback
+        self.identifier = HOTKEY_ID
 
     def nativeEventFilter(self, event_type, message):
         if bytes(event_type) in (b"windows_dispatcher_MSG", b"windows_generic_MSG"):
             msg = MSG.from_address(int(message))
-            if not msg.hWnd and msg.message == win32con.WM_HOTKEY and msg.wParam == HOTKEY_ID:
+            if not msg.hWnd and msg.message == win32con.WM_HOTKEY and msg.wParam == self.identifier:
                 self.callback()
                 return True, 0
         return False, 0
@@ -37,9 +38,10 @@ class HotkeyListener(QObject):
     triggered = pyqtSignal(str)
     failed = pyqtSignal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, key="G"):
         super().__init__(parent)
         self._clipboard = ClipboardManager()
+        self.key = self._clipboard.trigger_key = key
         self._lock = threading.Lock()
         self._capture = None
         self._filter = _HotkeyFilter(self._on_hotkey_pressed)
@@ -52,16 +54,39 @@ class HotkeyListener(QObject):
         app = QCoreApplication.instance()
         if app is None:
             raise RuntimeError("Hotkey registration requires the Qt event loop")
-        win32gui.RegisterHotKey(None, HOTKEY_ID, MODIFIERS, ord("G"))
+        win32gui.RegisterHotKey(None, HOTKEY_ID, MODIFIERS, ord(self.key))
         app.installNativeEventFilter(self._filter)
         self._registered = True
+
+    def configure(self, key, persist):
+        # Reserve the new key before releasing the old one. A conflict or a
+        # failed preferences write must leave the working shortcut intact.
+        old = self._filter.identifier
+        new = HOTKEY_ID + int(old == HOTKEY_ID)
+        changed = key != self.key
+        if changed:
+            win32gui.RegisterHotKey(None, new, MODIFIERS, ord(key))
+        try:
+            persist()
+        except Exception:
+            if changed:
+                win32gui.UnregisterHotKey(None, new)
+            raise
+        if changed:
+            if self._registered:
+                self._filter.identifier = new
+                win32gui.UnregisterHotKey(None, old)
+            else:
+                win32gui.UnregisterHotKey(None, new)
+            self.key = key
+            self._clipboard.trigger_key = key
 
     def stop(self):
         self._stopped.set()
         if self._registered:
             QCoreApplication.instance().removeNativeEventFilter(self._filter)
             try:
-                win32gui.UnregisterHotKey(None, HOTKEY_ID)
+                win32gui.UnregisterHotKey(None, self._filter.identifier)
             except win32gui.error as exc:
                 log.warning("hotkey_unregister_failed error=%s", type(exc).__name__)
             self._registered = False

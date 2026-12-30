@@ -108,6 +108,8 @@ def _restore(data):
 
 
 class ClipboardManager:
+    trigger_key = "G"
+
     def get_selected_text(self) -> str:
         target = win32gui.GetForegroundWindow()
         if not target:
@@ -115,7 +117,7 @@ class ClipboardManager:
         # Never manufacture key-up events for keys the user is still holding.
         for _ in range(100):
             if not any(win32api.GetAsyncKeyState(k) & 0x8000 for k in (
-                win32con.VK_CONTROL, win32con.VK_MENU, win32con.VK_SHIFT, ord("G"),
+                win32con.VK_CONTROL, win32con.VK_MENU, win32con.VK_SHIFT, ord(self.trigger_key),
             )):
                 break
             time.sleep(0.01)

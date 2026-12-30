@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
     QButtonGroup, QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
 )
 
-from ghostwrite.core import settings
+from ghostwrite.core import preferences, settings
 from ghostwrite.models.model_registry import MODELS, get_model_path, is_downloaded
 from ghostwrite.ui.theme import ThemeManager
 
@@ -31,7 +31,9 @@ class ModelSelectorWindow(QDialog):
         top = QHBoxLayout()
         top.addWidget(QLabel("GHOSTWRITE", objectName="brand"))
         top.addStretch()
-        top.addWidget(QLabel("Ctrl + Alt + G", objectName="shortcut"))
+        self._shortcut = QLabel(objectName="shortcut")
+        top.addWidget(self._shortcut)
+        self.refresh_shortcut()
         root.addLayout(top)
         self._title = QLabel("Choose a model" if active else "Set up offline writing", objectName="title")
         root.addWidget(self._title)
@@ -77,6 +79,9 @@ class ModelSelectorWindow(QDialog):
         ThemeManager.changed.connect(self._style)
         self._select(self._current_tier)
 
+    def refresh_shortcut(self):
+        self._shortcut.setText("Ctrl + Alt + " + preferences.load()["key"])
+
     def _style(self):
         t = ThemeManager
         muted = "#b5b6c0" if t.mode == "dark" else "#505361"
@@ -117,7 +122,7 @@ class ModelSelectorWindow(QDialog):
         self._current_tier = tier
         self._refresh_choices()
         self._finished = tier == (self._pending or self._active)
-        self._status.setText("Select text and press Ctrl+Alt+G to rewrite it.")
+        self._status.setText("Select text, use the shortcut above, then type /fix or your own instruction.")
         if self._finished:
             label = "Done"
         elif tier == self._active:
@@ -170,5 +175,5 @@ class ModelSelectorWindow(QDialog):
         self._status.setText(message)
         if active and not error:
             self._title.setText("Ready to write" if not pending else "Model verified")
-            self._note.setText("GhostWrite runs in the system tray. You can change models there at any time.")
+            self._note.setText("Select a sentence, press the shortcut above and try /fix. Review the changes, then copy the result. Find preferences in the tray.")
         self.adjustSize()

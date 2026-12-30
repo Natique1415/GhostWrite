@@ -35,19 +35,31 @@ def check_hotkey():
         else:
             win32gui.UnregisterHotKey(None, HOTKEY_ID + 1)
             raise RuntimeError("Duplicate registration unexpectedly succeeded")
+        for letter in "JKLYU":
+            try:
+                listener.configure(letter, lambda: None)
+                break
+            except win32gui.error as exc:
+                if exc.winerror != 1409:
+                    raise
+        else:
+            raise RuntimeError("No free shortcut for the rebind test")
         win32api.PostThreadMessage(
-            win32api.GetCurrentThreadId(), win32con.WM_HOTKEY, HOTKEY_ID,
-            (ord("G") << 16) | win32con.MOD_CONTROL | win32con.MOD_ALT,
+            win32api.GetCurrentThreadId(), win32con.WM_HOTKEY, HOTKEY_ID + 1,
+            (ord(letter) << 16) | win32con.MOD_CONTROL | win32con.MOD_ALT,
         )
         QTimer.singleShot(3000, app.quit)
         app.exec()
         if delivered != ["Synthetic selection"]:
             raise RuntimeError("Qt hotkey dispatch failed")
+        listener.configure("G", lambda: None)
+        win32gui.RegisterHotKey(None, HOTKEY_ID + 1, MODIFIERS, ord(letter))
+        win32gui.UnregisterHotKey(None, HOTKEY_ID + 1)
     finally:
         listener.stop()
     win32gui.RegisterHotKey(None, HOTKEY_ID, MODIFIERS, ord("G"))
     win32gui.UnregisterHotKey(None, HOTKEY_ID)
-    print("PASS  Register, conflict, WM_HOTKEY dispatch, release and reuse")
+    print("PASS  Register, conflict, live rebind, WM_HOTKEY dispatch, release and reuse")
 
 
 def check_archive(exe):

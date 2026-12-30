@@ -2,6 +2,10 @@
 preview_window.py — with streaming token support
 """
 
+from time import perf_counter
+
+from ghostwrite.core import preferences
+from ghostwrite.ui.changes import changes_html
 from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -22,7 +26,7 @@ from PyQt6.QtCore import (
     QRect,
     pyqtProperty,
 )
-from PyQt6.QtGui import QColor, QPainter, QPainterPath
+from PyQt6.QtGui import QShortcut, QKeySequence, QColor, QPainter, QPainterPath
 
 from ghostwrite.inference.review import review_hint
 from ghostwrite.integration.clipboard_manager import ClipboardError, ClipboardManager
@@ -34,9 +38,11 @@ class PreviewWindow(QWidget):
     cancel_requested = pyqtSignal()
 
     def __init__(
-        self, original_text: str, result_text: str, prompt_used: str, parent=None
+        self, original_text: str, result_text: str, prompt_used: str, parent=None, *, model=None
     ):
         super().__init__(parent)
+        self._model = model
+        self.setWindowTitle("GhostWrite review")
         self._original = original_text
         self._result = result_text
         self._prompt = prompt_used
@@ -70,19 +76,24 @@ class PreviewWindow(QWidget):
         self._header.setObjectName("PreviewHeader")
         hl = QHBoxLayout(self._header)
         hl.setContentsMargins(16, 10, 16, 10)
-        self._prompt_label = QLabel("PROMPT")
+        self._prompt_label = QLabel("GHOSTWRITE")
         self._prompt_label.setObjectName("PromptLabel")
         hl.addWidget(self._prompt_label)
-        self._prompt_value = QLabel(f'"{self._prompt}"')
+        self._prompt_value = QLabel()
+        self._prompt_value.setTextFormat(Qt.TextFormat.PlainText)
+        self._set_prompt(self._prompt)
         self._prompt_value.setObjectName("PromptValue")
         hl.addWidget(self._prompt_value)
         hl.addStretch()
 
+        self._model_label = QLabel(f"{self._model.label} · {self._model.parameters}" if self._model else "")
+        hl.addWidget(self._model_label)
         self._close_btn = QPushButton("✕")
         self._close_btn.setObjectName("CloseBtn")
         self._close_btn.setFixedSize(28, 28)
         self._close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._close_btn.setFlat(True)
+        self._close_btn.setAccessibleName("Close preview")
         self._close_btn.clicked.connect(self.close)
         hl.addWidget(self._close_btn)
 
@@ -109,7 +120,7 @@ class PreviewWindow(QWidget):
         self._original_box.setFixedHeight(90)
         bl.addWidget(self._original_box)
 
-        self._result_label = QLabel("RESULT")
+        self._result_label = QLabel("REWRITTEN  ·  EDITABLE")
         self._result_label.setObjectName("SectionLabel")
         bl.addWidget(self._result_label)
 
@@ -119,6 +130,22 @@ class PreviewWindow(QWidget):
         self._result_box.setFixedHeight(150)
         bl.addWidget(self._result_box)
 
+        self._changes_label = QLabel("CHANGES     ·     Underlined additions     /     Struck-through removals")
+        self._changes_box = QTextEdit()
+        self._changes_box.setReadOnly(True)
+        self._changes_box.setFixedHeight(290)
+        self._changes_box.setAccessibleName("Highlighted changes")
+        for widget in (self._changes_label, self._changes_box):
+            bl.addWidget(widget)
+            widget.hide()
+        for box in (self._result_box, self._original_box, self._changes_box):
+            box.setAcceptRichText(False)
+            box.setTabChangesFocus(True)
+        self._original_box.setAccessibleName("Original text")
+        self._result_box.setAccessibleName("Editable rewrite")
+        self._stats = QLabel()
+        self._stats.hide()
+        bl.addWidget(self._stats)
         self._status = QLabel("")
         self._status.setObjectName("StatusLabel")
         self._status.setWordWrap(True)
@@ -126,6 +153,7 @@ class PreviewWindow(QWidget):
         bl.addWidget(self._status)
 
         self._retry_input = QLineEdit()
+        self._retry_input.setAccessibleName("Retry instruction")
         self._retry_input.setObjectName("RetryInput")
         self._retry_input.setPlaceholderText(
             'Tweak it, e.g. "make it warmer" or "shorter"'
@@ -143,8 +171,17 @@ class PreviewWindow(QWidget):
         fl.setContentsMargins(14, 10, 14, 12)
         fl.setSpacing(10)
 
+        self._changes_btn = QPushButton("Changes")
+        self._changes_btn.setObjectName("RetryBtn")
+        self._changes_btn.setCheckable(True)
+        QShortcut(QKeySequence("Ctrl+D"), self, activated=self._changes_btn.click)
+        self._changes_btn.setToolTip("Toggle changes (Ctrl+D)")
+        self._changes_btn.toggled.connect(self._toggle_changes)
+        fl.addWidget(self._changes_btn)
         self._retry_btn = QPushButton("Retry")
         self._retry_btn.setObjectName("RetryBtn")
+        QShortcut(QKeySequence("Ctrl+R"), self, activated=self._retry_btn.click)
+        self._retry_btn.setToolTip("Retry (Ctrl+R)")
         self._retry_btn.clicked.connect(self._toggle_retry)
         fl.addWidget(self._retry_btn)
         self._stop_btn = QPushButton("Stop generating")
@@ -156,10 +193,26 @@ class PreviewWindow(QWidget):
 
         self._done_btn = QPushButton("Copy to clipboard")
         self._done_btn.setObjectName("DoneBtn")
+        QShortcut(QKeySequence("Ctrl+Return"), self, activated=self._done_btn.click)
+        self._done_btn.setToolTip("Copy rewrite (Ctrl+Enter)")
         self._done_btn.clicked.connect(self._on_done)
         fl.addWidget(self._done_btn)
 
         root.addWidget(self._footer)
+
+    def _set_prompt(self, text):
+        self._prompt_value.setText(self.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, 285))
+
+    def _toggle_changes(self, checked):
+        for w in (self._original_box, self._orig_label, self._result_box, self._result_label):
+            w.setVisible(not checked)
+        self._changes_box.setVisible(checked)
+        self._changes_label.setVisible(checked)
+        self._changes_btn.setText("Edit draft" if checked else "Changes")
+        if checked:
+            self._changes_box.setHtml(changes_html(
+                self._original, self._result_box.toPlainText(), ThemeManager.mode == "dark"))
+        self.adjustSize()
 
     def _get_opacity(self):
         return self._opacity
@@ -173,6 +226,7 @@ class PreviewWindow(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         screen_geo = self.screen().availableGeometry()
+        self.setFixedWidth(min(620, screen_geo.width()))
         self._pos_x = screen_geo.center().x() - self.width() // 2
         self._pos_y = screen_geo.center().y() - self.height() // 2
         start_y = self._pos_y + 14  # slide up from below
@@ -191,6 +245,7 @@ class PreviewWindow(QWidget):
         self._slide_in.setEndValue(QPoint(self._pos_x, self._pos_y))
         self._slide_in.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._slide_in.start()
+        self.activateWindow()
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -225,14 +280,19 @@ class PreviewWindow(QWidget):
         )
         self._prompt_value.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 13px;")
 
-        for lbl in [self._orig_label, self._result_label]:
+        for lbl in [self._orig_label, self._result_label, self._changes_label]:
             lbl.setStyleSheet(
                 f"color: {t.HINT}; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; margin-bottom: 2px;"
             )
 
-        self._status.setStyleSheet(f"color: {t.ACCENT}; font-size: 12px;")
+        self._status.setStyleSheet(f"color: {t.TEXT}; font-size: 13px;")
+        self._model_label.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 12px;")
+        self._stats.setStyleSheet(f"color: {t.SUBTEXT}; font-size: 12px;")
 
-        box = f"border-radius: 9px; font-size: 13px; padding: 10px; background: {t.PREV_BOX_BG}; border: 1px solid {t.PREV_BOX_BORDER};"
+        box = f"border-radius: 9px; font: 15px 'Segoe UI'; padding: 10px; background: {t.PREV_BOX_BG}; border: 1px solid {t.PREV_BOX_BORDER};"
+        self._changes_box.setStyleSheet(f"QTextEdit {{ {box} color: {t.TEXT}; }}")
+        if self._changes_btn.isChecked():
+            self._toggle_changes(True)
         self._original_box.setStyleSheet(
             f"QTextEdit#OriginalBox {{ {box} color: {t.PREV_ORIG_TEXT}; }}"
         )
@@ -259,7 +319,7 @@ class PreviewWindow(QWidget):
                 background: transparent; border: 1px solid {t.BORDER};
                 border-radius: 8px; color: {t.SUBTEXT}; font-size: 13px; padding: 7px 18px;
             }}
-            QPushButton#RetryBtn:hover {{ border-color: {t.SUBTEXT}; color: {t.TEXT}; }}
+            QPushButton#RetryBtn:hover, QPushButton#RetryBtn:focus {{ border-color: {t.SUBTEXT}; color: {t.TEXT}; }}
         """)
         self._done_btn.setStyleSheet(f"""
             QPushButton#DoneBtn {{
@@ -269,6 +329,7 @@ class PreviewWindow(QWidget):
             QPushButton#DoneBtn:hover {{ background: #6875f5; }}
             QPushButton#DoneBtn:disabled {{ background: {'#1e1e3a' if t.mode == 'dark' else '#e0e0f5'}; color: {'#444' if t.mode == 'dark' else '#aaa'}; }}
         """)
+        self._changes_btn.setStyleSheet(self._retry_btn.styleSheet())
         self._stop_btn.setStyleSheet(self._retry_btn.styleSheet())
         self.update()
 
@@ -279,6 +340,7 @@ class PreviewWindow(QWidget):
     def append_token(self, token: str):
         """Called per-token during streaming. Clears placeholder on first token."""
         if not self._streaming:
+            self._first = perf_counter()
             self._streaming = True
             self._result_box.clear()
             self._status.hide()
@@ -295,6 +357,7 @@ class PreviewWindow(QWidget):
         self._result = new_result
         self._streaming = False
         self._result_box.setPlainText(new_result)
+        self._changes_btn.setEnabled(bool(new_result.strip()))
         self._retry_input.hide()
         self._retry_input.clear()
         self._status.hide()
@@ -303,6 +366,10 @@ class PreviewWindow(QWidget):
     def show_loading(self, message: str = "Thinking…"):
         self._result = self._result_box.toPlainText()
         self._result_box.setReadOnly(True)
+        self._changes_btn.setChecked(False)
+        self._changes_btn.setEnabled(False)
+        self._stats.hide()
+        self._started = self._first = perf_counter()
         self._loading = True
         self._retry_input.hide()
         self._retry_input.clear()
@@ -316,6 +383,7 @@ class PreviewWindow(QWidget):
         self._retry_btn.setEnabled(False)
 
     def hide_loading(self):
+        self._changes_btn.setEnabled(bool(self._result_box.toPlainText().strip()))
         self._loading = False
         self._result_box.setReadOnly(False)
         self._stop_btn.hide()
@@ -327,6 +395,11 @@ class PreviewWindow(QWidget):
 
     def finish_generation(self, result):
         self.hide_loading()
+        elapsed = perf_counter() - self._started
+        if preferences.load()["stats"]:
+            self._stats.setText(f"First response  {(self._first-self._started)*1000:.0f} ms     ·     Total  {elapsed:.2f} s")
+            self._stats.show()
+            self.adjustSize()
         hint = review_hint(self._original, result)
         if hint:
             self._status.setText(hint)
@@ -365,6 +438,7 @@ class PreviewWindow(QWidget):
         retry_prompt = self._retry_input.text().strip()
         if self._loading or not retry_prompt:
             return
+        self._set_prompt(retry_prompt)
         self.show_loading("Retrying…")
         self.retry_requested.emit(
             self._original, self._result_box.toPlainText(), retry_prompt
@@ -424,5 +498,9 @@ class PreviewWindow(QWidget):
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape:
-            self.close()
+            if self._loading:
+                self._cancel()
+            else:
+                self.close()
+            return
         super().keyPressEvent(event)
