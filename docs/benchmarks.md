@@ -2,7 +2,7 @@
 
 The Fast model produced its first chunk in a median **167 ms** and completed a short edit in **359 ms**. These are service measurements on one Windows 11 laptop with an Intel Core i5-11300H and 15.8 GiB usable RAM. They exclude startup, selection capture and UI. The video displays individual timings that include UI overhead.
 
-![Bar chart of Fast and Balanced first chunk and full rewrite latency in milliseconds](media/latency.svg)
+![Median time to first text and full rewrite. Fast took 167 and 359 ms. Balanced took 317 and 782 ms.](media/latency.svg)
 
 | Cached Qwen2.5 model | Runs | First chunk | Full edit | Peak working set |
 | --- | ---: | ---: | ---: | ---: |

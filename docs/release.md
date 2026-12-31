@@ -10,7 +10,11 @@ Use the [developer setup](../BUILD.md), install Fast through GhostWrite and put 
 .\.venv\Scripts\python.exe scripts/demo.py
 ```
 
-This overwrites the MP4 and GIF under docs/media. The video uses the actual Qt palette, preview, retry and changes controls. It runs local Qwen inference and samples the streaming windows. Mail and notes are synthetic editor scenes. The shortcut is shown as a key overlay, selection arrives through a test signal and the copy action uses an isolated substitute. The renderer never records the desktop or reads personal notes. It adds viewing pauses between actions. The final metrics come from the stored benchmark, independent of recording time.
+This replaces the MP4 and GIF in `docs/media` after both encodes succeed. Add `--proof` to inspect stills every half second in `build/proof` without changing either asset.
+
+The 1080p60 video follows a single email through selection, `/formal`, review, retry and paste. The shorter GIF loops the first rewrite without the retry. The capture uses the real Qt controls and preserves the arrival times of local Qwen output. Reading pauses, cursor motion and zooms are choreographed. The renderer draws a sample email editor, delivers the selection through a test signal and isolates the clipboard. It never records the desktop. The music and interaction sounds are synthesized in `scripts/demo_audio.py`.
+
+Timings visible in the recording vary between runs. The chart uses the [saved service benchmarks](benchmarks.md), which exclude UI overhead.
 
 ## Verify and package
 

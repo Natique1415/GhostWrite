@@ -6,9 +6,9 @@ Select text in a Windows app and press **Ctrl+Alt+G**. GhostWrite streams a rewr
 
 [![GhostWrite changing the tone of a message to Sam and highlighting the edits](docs/media/preview.gif)](docs/media/ghostwrite.mp4)
 
-**[Watch the 53-second walkthrough](docs/media/ghostwrite.mp4)** · [Installation](docs/installation.md) · [Architecture and privacy](docs/architecture.md) · [Benchmarks](docs/benchmarks.md)
+**[Watch the full rewrite with sound](docs/media/ghostwrite.mp4)** · [Installation](docs/installation.md) · [Architecture and privacy](docs/architecture.md) · [Benchmarks](docs/benchmarks.md)
 
-The walkthrough uses real local model output and GhostWrite windows. The email and notes editors, shortcut delivery and clipboard are simulated for the recording.
+The video follows one email from selection to paste, including a second pass to soften the tone. GhostWrite and Qwen run locally during capture. The email editor, shortcut delivery and clipboard are simulated.
 
 ## Try a rewrite
 
@@ -25,6 +25,8 @@ Use **Ctrl+D** to compare individual words or **Ctrl+R** to refine the draft. Tr
 Python and PyQt6 connect a Windows global shortcut to a serialized llama.cpp worker. Qwen2.5 runs from quantized GGUF files. The model manager resumes partial transfers and verifies the pinned SHA-256 digest before replacing a cached file.
 
 The **398 MB Fast model** completed a short rewrite in a median **359 ms** on an Intel Core i5-11300H. This covers 60 service calls across 20 prompts and excludes startup and UI. See [raw results and limitations](docs/benchmarks.md).
+
+[![Median time to first text and full rewrite. Fast took 167 and 359 ms. Balanced took 317 and 782 ms.](docs/media/latency.svg)](docs/benchmarks.md)
 
 ## Run on Windows
 

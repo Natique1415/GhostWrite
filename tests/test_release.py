@@ -8,6 +8,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from PyQt6.QtGui import QImageReader
+
 from ghostwrite.inference.prompt_builder import SLASH_INSTRUCTIONS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,16 +27,28 @@ class ReleaseTests(unittest.TestCase):
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         self.assertEqual(exe.with_suffix(".exe.sha256").read_text().strip(), f"{digest}  {exe.name}")
 
-    def test_demo_and_local_links(self):
+    def test_local_links(self):
         for path in [ROOT / "README.md", *ROOT.glob("docs/*.md")]:
             for url in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf8")):
                 if not url.startswith(("https:", "http:", "#")):
                     self.assertTrue((path.parent / url.split("#")[0]).exists(), (path.name, url))
-        media = ROOT / "docs/media"
-        with (media / "ghostwrite.mp4").open("rb") as source:
-            self.assertEqual(source.read(8)[4:], b"ftyp")
-        with (media / "preview.gif").open("rb") as source:
-            self.assertEqual(source.read(6), b"GIF89a")
+
+    def test_walkthrough_streams_with_audio(self):
+        # A fast-start MP4 puts both track descriptions before the media data.
+        with (ROOT / "docs/media/ghostwrite.mp4").open("rb") as source:
+            header, media, _ = source.read(256 * 1024).partition(b"mdat")
+        self.assertEqual(header[4:8], b"ftyp")
+        self.assertTrue(media)
+        for tag in (b"moov", b"vide", b"soun"):
+            self.assertIn(tag, header)
+
+    def test_readme_preview_loops(self):
+        preview = QImageReader(str(ROOT / "docs/media/preview.gif"))
+        self.assertTrue(preview.canRead(), preview.errorString())
+        self.assertTrue(preview.supportsAnimation())
+        self.assertGreater(preview.imageCount(), 1)
+        self.assertEqual(preview.loopCount(), -1)
+        self.assertEqual(preview.size().width() * 9, preview.size().height() * 16)
 
     def test_latency_chart_matches_raw_data(self):
         chart = ET.parse(ROOT / "docs/media/latency.svg")

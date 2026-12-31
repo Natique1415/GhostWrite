@@ -1,14 +1,101 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 314" role="img" aria-labelledby="title">
-  <title id="title">Median latency. Fast 167 and 359 ms. Balanced 317 and 782 ms.</title>
-  <rect width="960" height="314" rx="22" fill="#161a30"/>
-  <g font-family="Segoe UI,Arial,sans-serif" font-size="20" fill="#f1f5ff">
-    <text x="36" y="50" font-size="25" font-weight="600">Median time per edit</text>
-    <circle cx="533" cy="42" r="7" fill="#70dced"/><text x="550" y="49">First chunk</text>
-    <circle cx="722" cy="42" r="7" fill="#9988ff"/><text x="739" y="49">Full rewrite</text>
-    <text x="36" y="136">Fast</text><text x="36" y="242">Balanced</text>
-    <g fill="#70dced"><rect x="174" y="94" width="134" height="27" rx="7"/><rect x="174" y="200" width="254" height="27" rx="7"/></g>
-    <g fill="#9988ff"><rect x="174" y="133" width="287" height="27" rx="7"/><rect x="174" y="239" width="626" height="27" rx="7"/></g>
-    <text x="321" y="115">167 ms</text><text x="474" y="154">359 ms</text>
-    <text x="441" y="221">317 ms</text><text x="813" y="260">782 ms</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="448" viewBox="0 0 1080 448" role="img" aria-labelledby="title desc">
+  <title id="title">GhostWrite median rewrite latency on CPU</title>
+  <desc id="desc">On an Intel Core i5-11300H, Fast returned the first text in 167 ms and finished in 359 ms. Balanced returned the first text in 317 ms and finished in 782 ms. Medians across 20 prompts exclude startup and interface time.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".6">
+      <stop stop-color="#e5f4ff"/>
+      <stop offset=".55" stop-color="#f0f4ff"/>
+      <stop offset="1" stop-color="#e6e3ff"/>
+    </linearGradient>
+    <linearGradient id="tile" x2=".55" y2="1">
+      <stop stop-color="#72dafa"/>
+      <stop offset=".48" stop-color="#4889fc"/>
+      <stop offset="1" stop-color="#5944da"/>
+    </linearGradient>
+    <linearGradient id="progress">
+      <stop stop-color="#77c8ff"/>
+      <stop offset="1" stop-color="#3779ff"/>
+    </linearGradient>
+    <linearGradient id="completion">
+      <stop stop-color="#3779ff"/>
+      <stop offset="1" stop-color="#7859ed"/>
+    </linearGradient>
+    <style>
+      @media (prefers-reduced-motion: no-preference) {
+        .track { animation: draw 1s cubic-bezier(.21,.76,.24,1) both; transform-origin: 249px 0; }
+        @keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      }
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1078" height="446" fill="url(#sky)" stroke="#d1dcfb" rx="30"/>
+  <g fill="none" stroke="white" stroke-width="1.5" opacity=".72">
+    <path d="M714 1Q884 26 1079 30M484 1Q723 132 1079 97"/>
+    <circle cx="921" cy="23" r="4" fill="#98aefa"/>
+    <circle cx="605" cy="54" r="4" fill="#a0beff"/>
+  </g>
+  <g transform="translate(39 28) scale(.24)">
+    <rect width="256" height="256" rx="75" fill="url(#tile)"/>
+    <path fill="white" d="M54 188v-73a74 74 0 0 1 148 0v73q0 27-23 13l-19-13-23 17q-9 7-18 0l-23-17-19 13q-23 14-23-13Z"/>
+    <g fill="#233153">
+      <rect x="91" y="99" width="22" height="35" rx="11"/>
+      <rect x="143" y="99" width="22" height="35" rx="11"/>
+    </g>
+  </g>
+  <rect x="23" y="115" width="1034" height="271" rx="22" fill="#bdc9ef" opacity=".35"/>
+  <rect x="23" y="111" width="1034" height="271" rx="22" fill="#ffffff"/>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="19" fill="#1b294b">
+    <text x="120" y="54" font-size="31" font-weight="700">Time to rewrite</text>
+    <text x="120" y="83" fill="#485b7a">Median latency across 20 prompts</text>
+    <g font-weight="600">
+      <circle cx="670" cy="60" r="9" fill="#2969ed" stroke="white" stroke-width="3"/>
+      <text x="690" y="67">First text</text>
+      <path fill="#6644dc" stroke="white" stroke-width="3" d="M857 47l13 13-13 13-13-13z"/>
+      <text x="881" y="67">Full rewrite</text>
+    </g>
+    <g stroke="#dce4f1" stroke-dasharray="4 5" stroke-width="1.5">
+      <path d="M249 138V326M434 183V326M619 183V326M804 138V326M989 138V242M989 278V326"/>
+    </g>
+    <g fill="#eef2fa">
+      <rect x="249" y="194" width="740" height="12" rx="6"/>
+      <rect x="249" y="291" width="740" height="12" rx="6"/>
+    </g>
+    <g class="track">
+      <rect x="249" y="194" width="154.5" height="12" rx="6" fill="url(#progress)"/>
+      <rect x="403.5" y="194" width="177.6" height="12" fill="url(#completion)"/>
+      <rect x="249" y="291" width="293.2" height="12" rx="6" fill="url(#progress)"/>
+      <rect x="542.2" y="291" width="430.2" height="12" fill="url(#completion)"/>
+    </g>
+    <g stroke="white" stroke-width="4">
+      <circle cx="403.5" cy="200" r="12" fill="#2969ed"/>
+      <circle cx="542.2" cy="297" r="12" fill="#2969ed"/>
+      <path fill="#6644dc" d="M581.1 183l17 17-17 17-17-17zM972.4 280l17 17-17 17-17-17z"/>
+    </g>
+    <g font-weight="700" font-size="25">
+      <text x="52" y="180">Fast</text>
+      <text x="52" y="277">Balanced</text>
+      <g text-anchor="middle" fill="#1555c7">
+        <text x="403.5" y="171">167 ms</text>
+        <text x="542.2" y="268">317 ms</text>
+      </g>
+      <g text-anchor="middle" fill="#5736c9">
+        <text x="581.1" y="171">359 ms</text>
+        <text x="972.4" y="268">782 ms</text>
+      </g>
+    </g>
+    <g fill="#576787" font-size="18">
+      <text x="52" y="209">0.5B · 60 runs</text>
+      <text x="52" y="306">1.5B · 20 runs</text>
+      <g text-anchor="middle">
+        <text x="249" y="355">0</text>
+        <text x="434" y="355">200</text>
+        <text x="619" y="355">400</text>
+        <text x="804" y="355">600</text>
+        <text x="989" y="355">800 ms</text>
+      </g>
+    </g>
+    <g font-size="18" fill="#465879">
+      <text x="44" y="423" font-weight="600">Qwen2.5  ·  Intel Core i5-11300H</text>
+      <text x="1034" y="423" text-anchor="end">CPU only  ·  Excludes startup and UI</text>
+    </g>
   </g>
 </svg>
